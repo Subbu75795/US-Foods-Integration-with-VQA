@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Configure ACT FAST IT HELP Channel Tab</title>
+  <script src="https://res.cdn.office.net/teams-js/2.19.0/js/MicrosoftTeams.min.js"></script>
+  <style>
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 24px;
+      color: #242424;
+      background: #FFFFFF;
+      margin: 0;
+    }
+    .config-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 500px;
+      border: 1px solid #EDEBE9;
+      border-radius: 8px;
+      padding: 20px;
+      background: #FAF9F8;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #FFFFFF;
+      border: 1px solid #E1DFDD;
+      padding: 3px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #EEF6E8;
+      color: #4E8225;
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      width: fit-content;
+      border: 1px solid #CDE2BC;
+    }
+    h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #242424;
+      margin: 0;
+    }
+    p {
+      font-size: 13.5px;
+      color: #616161;
+      line-height: 1.5;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="config-card">
+    <div class="brand-row">
+      <img src="/us-foods-logo.jpg" alt="US Foods" class="brand-logo" />
+      <div>
+        <div class="badge">Microsoft Teams Channel Integration</div>
+        <h2>ACT FAST IT HELP</h2>
+      </div>
+    </div>
+    <p>Add the <strong>ACT FAST IT HELP</strong> channel tab to this Teams Channel. Employees signed into Microsoft Teams can post IT queries or issues directly, enter the live VQA queue, and connect one-on-one in Microsoft Teams Chat with a live agent.</p>
+    <p style="font-size: 12px; color: #8A8886;">Click <strong>Save</strong> below to finish adding the channel tab.</p>
+  </div>
+
+  <script>
+    if (window.microsoftTeams) {
+      microsoftTeams.app.initialize().then(() => {
+        microsoftTeams.pages.config.registerOnSaveHandler((saveEvent) => {
+          const origin = window.location.origin;
+          const tabUrl = origin + '/?upn={userPrincipalName}&name={userDisplayName}&tid={tid}';
+          microsoftTeams.pages.config.setConfig({
+            entityId: 'usFoodsItHelpChannelTab',
+            contentUrl: tabUrl,
+            websiteUrl: tabUrl,
+            suggestedDisplayName: 'ACT FAST IT HELP'
+          });
+          saveEvent.notifySuccess();
+        });
+        microsoftTeams.pages.config.setValidityState(true);
+      }).catch(err => {
+        console.warn('Teams config fallback:', err);
+      });
+    }
+  </script>
+</body>
+</html>

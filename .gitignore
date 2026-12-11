@@ -1,0 +1,62 @@
+# Dependencies and build outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Python virtual environments & caches
+.venv/
+venv/
+**/venv/
+myenv/
+myenvv/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment files & local secrets (keep *.env.example templates tracked)
+.env
+**/.env
+*.env.local
+!.env.example
+!**/.env.example
+
+# Logs and local databases / runtime data
+logs/
+*.log
+**/*.log
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+TeamsVQA/data/
+
+# Generated Teams packages & local scratch/backups
+*.zip
+.vscode/
+.deployment
+scratch/
+ACT FAST IT HELP/
+TeamsVQA/ACT FAST IT HELP/
+TeamsVQA/teams-app-package/
+TeamsVQA/public/teams-copilot.backup.html
+backend copy/tempCodeRunnerFile.py
+
+# Separate/unused subprojects excluded from USF_VQA branch
+backend/
+linguera/
+MyLivaCopilot/
+Ai-voice-analysis-Agent-noice-cancellation-azure-stt/
+run_myliva.bat
+start_teams_tunnel.bat
+build_and_push.sh
+deploy_vm_docker.sh
+final_vm_startup.sh
+update_and_deploy.sh
+eslint.config.js

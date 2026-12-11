@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ACT FAST IT HELP • Posts</title>
+  <script src="https://res.cdn.office.net/teams-js/2.19.0/js/MicrosoftTeams.min.js"></script>
+  <style>
+    :root {
+      --teams-purple: #5B5FC7;
+      --teams-purple-hover: #4F52B2;
+      --teams-blue: #0F6CBD;
+      --usf-green: #4E8225;
+      --canvas-bg: #F3F4F6;
+      --card-bg: #FFFFFF;
+      --border-soft: #E5E7EB;
+      --text-primary: #1F2937;
+      --text-secondary: #6B7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--canvas-bg);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #F5F6FA 0%, #F0F2F5 100%);
+      overflow: hidden;
+    }
+
+    /* ── Clean Slim Channel Sub-Header (No duplicate US Foods logo) ── */
+    .channel-topbar {
+      height: 46px;
+      background: #FFFFFF;
+      border-bottom: 1px solid #E5E7EB;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .channel-left {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      height: 100%;
+      min-width: 0;
+    }
+
+    .channel-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .channel-tabs {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      height: 100%;
+    }
+
+    .channel-tab {
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--teams-purple);
+      position: relative;
+      cursor: default;
+    }
+
+    .channel-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2.5px;
+      border-radius: 2px 2px 0 0;
+      background: var(--teams-purple);
+    }
+
+    .channel-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* ── Only visible when 1-to-1 chat is established with CQA agent ── */
+    .one-to-one-active-pill {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+      border: 1px solid #6EE7B7;
+      color: #065F46;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(16, 185, 129, 0.16);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .one-to-one-active-pill.visible {
+      display: inline-flex;
+    }
+
+    .one-to-one-active-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(16, 185, 129, 0.24);
+    }
+
+    .active-pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16A34A;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+      flex-shrink: 0;
+    }
+
+    /* ── Centered Channel Posts Stream (Microsoft FDE Community Card Style) ── */
+    .feed-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 20px 24px 16px 24px;
+    }
+
+    .feed-scroll::-webkit-scrollbar {
+      width: 7px;
+    }
+    .feed-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+    .feed-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    .feed-column {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .date-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 4px 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #6B7280;
+    }
+
+    .date-divider::before,
+    .date-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #E5E7EB;
+    }
+
+    /* ── Crisp Colorful White Card ── */
+    .post-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-left: 4px solid var(--teams-purple);
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+      transition: box-shadow 0.16s, border-color 0.16s;
+    }
+
+    .post-card:hover {
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    .post-card.status-escalated {
+      border-left-color: #F59E0B;
+    }
+
+    .post-card.status-in_progress {
+      border-left-color: #16A34A;
+    }
+
+    .post-card.status-resolved {
+      border-left-color: #4E8225;
+    }
+
+    .post-main {
+      padding: 16px 20px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .post-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .post-author-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+      user-select: none;
+    }
+
+    .author-details {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .author-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .post-time {
+      font-size: 12px;
+      color: #6B7280;
+      font-weight: 500;
+    }
+
+    .post-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ticket-pill {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #3730A3;
+      background: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      padding: 3px 9px;
+      border-radius: 5px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .status-pill.queue {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
+    }
+
+    .status-pill.live {
+      background: #DCFCE7;
+      color: #166534;
+      border: 1px solid #86EFAC;
+    }
+
+    .status-pill.resolved {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+    }
+
+    .post-subject {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #4338CA;
+      padding-left: 44px;
+    }
+
+    .post-content {
+      font-size: 14px;
+      color: #1F2937;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      padding-left: 44px;
+    }
+
+    /* ── Card Sub-Footer Strip (Like Image 1 Reply/Thread Section) ── */
+    .post-subbar {
+      background: #F9FAFB;
+      border-top: 1px solid #F1F5F9;
+      padding: 10px 20px 10px 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: #4B5563;
+    }
+
+    .post-subbar.live-strip {
+      background: #F0FDF4;
+      border-top-color: #DCFCE7;
+      color: #166534;
+    }
+
+    .subbar-msg {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+    }
+
+    .btn-open-chat {
+      background: linear-gradient(135deg, #5B5FC7 0%, #4338CA 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 5px;
+      padding: 5px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 1px 3px rgba(91, 95, 199, 0.3);
+      transition: transform 0.12s, filter 0.12s;
+    }
+
+    .btn-open-chat:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .empty-card {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 10px;
+      padding: 48px 24px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+
+    .empty-card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 6px;
+    }
+
+    .empty-card p {
+      font-size: 13.5px;
+      color: #6B7280;
+    }
+
+    /* ── Centered Bottom Action Dock (Exact Teams "Post in channel" button below middle feed) ── */
+    .post-action-dock {
+      padding: 12px 24px 18px 24px;
+      background: linear-gradient(180deg, rgba(243,244,246,0) 0%, #F0F2F5 35%);
+      flex-shrink: 0;
+    }
+
+    .post-action-inner {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .btn-post-channel {
+      background: linear-gradient(135deg, #5B5FC7 0%, #4F46E5 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(91, 95, 199, 0.32);
+      transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+    }
+
+    .btn-post-channel:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(91, 95, 199, 0.38);
+    }
+
+    /* ── New Post Modal (Teams Colorful Dialog) ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: #FFFFFF;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      border: 1px solid #E5E7EB;
+      overflow: hidden;
+      animation: modalPop 0.15s ease-out;
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.97) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      padding: 15px 20px;
+      background: linear-gradient(90deg, #EEF2FF 0%, #ECFDF5 100%);
+      border-bottom: 1px solid #E5E7EB;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .btn-close-modal {
+      background: transparent;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      color: #6B7280;
+      padding: 4px 8px;
+      border-radius: 5px;
+    }
+
+    .btn-close-modal:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: #111827;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .subject-input {
+      width: 100%;
+      border: none;
+      border-bottom: 2px solid #E5E7EB;
+      padding: 8px 2px;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #111827;
+      outline: none;
+    }
+
+    .subject-input:focus {
+      border-bottom-color: var(--teams-purple);
+    }
+
+    .issue-textarea {
+      width: 100%;
+      min-height: 120px;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      padding: 11px 13px;
+      font-size: 13.5px;
+      color: #1F2937;
+      outline: none;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .issue-textarea:focus {
+      border-color: var(--teams-purple);
+      box-shadow: 0 0 0 3px rgba(91, 95, 199, 0.15);
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      background: #F9FAFB;
+      border-top: 1px solid #E5E7EB;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-cancel {
+      background: #FFFFFF;
+      border: 1px solid #D1D5DB;
+      border-radius: 6px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      cursor: pointer;
+    }
+
+    .btn-cancel:hover {
+      background: #F3F4F6;
+    }
+
+    .btn-submit {
+      background: linear-gradient(135deg, #5B5FC7 0%, #4F46E5 100%);
+      border: none;
+      border-radius: 6px;
+      padding: 7px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #FFFFFF;
+      cursor: pointer;
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 640px) {
+      .channel-topbar { padding: 0 14px; }
+      .feed-scroll { padding: 14px 12px; }
+      .post-action-dock { padding: 10px 12px 14px 12px; }
+      .post-subject, .post-content { padding-left: 0; }
+      .post-subbar { padding-left: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- ── Clean Teams Channel Top Bar (Zero duplicate logos) ── -->
+    <header class="channel-topbar">
+      <div class="channel-left">
+        <span class="channel-name">ACT FAST IT HELP</span>
+        <nav class="channel-tabs" aria-label="Channel tabs">
+          <span class="channel-tab active">Posts</span>
+        </nav>
+      </div>
+
+      <div class="channel-right">
+        <button
+          type="button"
+          id="oneToOneActivePill"
+          class="one-to-one-active-pill"
+          onclick="openTeamsOneOnOneChat()"
+          title="Open 1-to-1 Microsoft Teams Chat with Live Agent"
+        >
+          <span class="active-pulse-dot"></span>
+          <span>1-to-1 Chat Active</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── Centered Channel Posts Stream ── -->
+    <main class="feed-scroll" id="feedScroll">
+      <div class="feed-column" id="feedColumn"></div>
+    </main>
+
+    <!-- ── Centered Bottom "Post in channel" Button ── -->
+    <footer class="post-action-dock">
+      <div class="post-action-inner">
+        <button type="button" class="btn-post-channel" onclick="openNewPostModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+          <span>Post in channel</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- ── New Post Modal ── -->
+    <div class="modal-overlay" id="postModalOverlay" onclick="handleOverlayClick(event)">
+      <div class="modal-dialog" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3 class="modal-title">Post in ACT FAST IT HELP</h3>
+          <button type="button" class="btn-close-modal" onclick="closeNewPostModal()" aria-label="Close">✕</button>
+        </div>
+
+        <form class="modal-body" onsubmit="handleCreatePost(event)">
+          <input
+            type="text"
+            class="subject-input"
+            id="postSubjectInput"
+            maxlength="100"
+            placeholder="Add a subject (optional, e.g. VPN / WiFi Issue)"
+          />
+          <textarea
+            class="issue-textarea"
+            id="postContentInput"
+            required
+            placeholder="Describe your IT issue or query... Your request immediately enters the live VQA queue and connects 1-to-1 in Microsoft Teams Chat once accepted."
+          ></textarea>
+          <div class="modal-footer">
+            <button type="button" class="btn-cancel" onclick="closeNewPostModal()">Cancel</button>
+            <button type="submit" class="btn-submit" id="btnSubmitPost">Post</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let posts = [];
+    let lastPostsSignature = '';
+    let botConfig = { configured: false, botAppId: '' };
+    let identityResolvedFromTeams = false;
+
+    let currentUser = {
+      name: 'sai m',
+      email: 'sai.m@LWPCOE.com',
+      avatar: 'SM',
+      aadObjectId: ''
+    };
+
+    function computeInitials(name) {
+      if (!name) return 'US';
+      const parts = String(name).trim().split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return String(name).slice(0, 2).toUpperCase();
+    }
+
+    function avatarGradientFor(seed) {
+      const gradients = [
+        'linear-gradient(135deg, #6366F1, #4F46E5)',
+        'linear-gradient(135deg, #10B981, #059669)',
+        'linear-gradient(135deg, #3B82F6, #1D4ED8)',
+        'linear-gradient(135deg, #EC4899, #DB2777)',
+        'linear-gradient(135deg, #F59E0B, #D97706)',
+        'linear-gradient(135deg, #8B5CF6, #6D28D9)'
+      ];
+      let hash = 0;
+      const str = String(seed || 'usf');
+      for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+      }
+      return gradients[hash % gradients.length];
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function parseUtcDate(isoString) {
+      if (!isoString) return null;
+      const normalized = isoString.includes('T') ? isoString : isoString.replace(' ', 'T') + 'Z';
+      const d = new Date(normalized);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatDateHeader(isoString) {
+      const d = parseUtcDate(isoString);
+      if (!d) return 'Today';
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) return 'Today';
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long' });
+    }
+
+    function formatTimeLabel(isoString) {
+      const d = parseUtcDate(isoString);
+      if (!d) return 'Just now';
+      return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    // 1. Query string identity (?upn=&name=)
+    (function applyQueryIdentity() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const upn = (params.get('upn') || '').trim();
+        const name = (params.get('name') || '').trim();
+        if (upn && !upn.includes('{userPrincipalName}')) {
+          currentUser.email = upn;
+          currentUser.name = (name && !name.includes('{userDisplayName}')) ? name : upn.split('@')[0];
+          currentUser.avatar = computeInitials(currentUser.name);
+          identityResolvedFromTeams = true;
+        }
+      } catch {}
+    })();
+
+    // 2. Microsoft Teams live user context
+    if (window.microsoftTeams) {
+      try {
+        microsoftTeams.app.initialize().then(async () => {
+          try {
+            const context = await microsoftTeams.app.getContext();
+            if (context && context.user) {
+              const upn = context.user.userPrincipalName || '';
+              const displayName = context.user.displayName || '';
+              const aadId = context.user.id || '';
+              if (upn) {
+                currentUser.email = upn;
+                currentUser.name = displayName || upn.split('@')[0];
+                currentUser.aadObjectId = aadId;
+                currentUser.avatar = computeInitials(currentUser.name);
+                identityResolvedFromTeams = true;
+              } else if (displayName) {
+                currentUser.name = displayName;
+                currentUser.aadObjectId = aadId;
+                currentUser.avatar = computeInitials(currentUser.name);
+                identityResolvedFromTeams = true;
+              }
+            }
+          } catch {}
+        }).catch(() => {});
+      } catch {}
+    }
+
+    // 3. Fallback profile outside Teams
+    setTimeout(() => {
+      if (identityResolvedFromTeams) return;
+      fetch('/api/teams/profile').then(r => r.json()).then(prof => {
+        if (identityResolvedFromTeams) return;
+        if (prof.displayName) currentUser.name = prof.displayName;
+        if (prof.email) currentUser.email = prof.email;
+        currentUser.avatar = computeInitials(currentUser.name);
+      }).catch(() => {});
+    }, 600);
+
+    function refreshBotStatus() {
+      fetch('/api/teams/bot-status').then(r => r.json()).then(cfg => {
+        if (cfg && typeof cfg === 'object') botConfig = cfg;
+      }).catch(() => {});
+    }
+    refreshBotStatus();
+    setInterval(refreshBotStatus, 8000);
+
+    function connectTeamsGraphAuth() {
+      const authUrl = window.location.origin + '/api/auth/login';
+      if (window.microsoftTeams && microsoftTeams.authentication && microsoftTeams.authentication.authenticate) {
+        microsoftTeams.authentication.authenticate({
+          url: authUrl,
+          width: 600,
+          height: 700
+        }).then(() => {
+          refreshBotStatus();
+        }).catch(() => {
+          window.open(authUrl, '_blank');
+        });
+      } else {
+        window.open(authUrl, '_blank');
+      }
+    }
+
+    function openTeamsOneOnOneChat() {
+      if (!botConfig.graphAuthenticated && !botConfig.botConfigured) {
+        const proceedAuth = confirm(
+          'Microsoft Teams 1:1 Chat Sync is not authenticated yet (LWPCOE tenant admin consent or Azure Bot is required before CQA can write into Teams 1:1 Chat).\n\n' +
+          'Click OK to open Microsoft Sign-In (/api/auth/login), or Cancel to open Teams Chat directly.'
+        );
+        if (proceedAuth) {
+          connectTeamsGraphAuth();
+          return;
+        }
+      }
+      let targetUrl = 'https://teams.microsoft.com/l/chat/0/0';
+      if (botConfig.graphAgentEmail && botConfig.graphAgentEmail.toLowerCase() !== (currentUser.email || '').toLowerCase()) {
+        targetUrl = `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(botConfig.graphAgentEmail)}`;
+      } else if (botConfig.botAppId) {
+        targetUrl = `https://teams.microsoft.com/l/chat/0/0?users=28:${encodeURIComponent(botConfig.botAppId)}`;
+      }
+      if (window.microsoftTeams && microsoftTeams.app && microsoftTeams.app.openLink) {
+        microsoftTeams.app.openLink(targetUrl).catch(() => window.open(targetUrl, '_blank'));
+      } else {
+        window.open(targetUrl, '_blank');
+      }
+    }
+
+    function updateOneToOneActiveIndicator(postList) {
+      const pill = document.getElementById('oneToOneActivePill');
+      if (!pill) return;
+      const hasLiveChat = Array.isArray(postList) && postList.some(p => p.status === 'in_progress');
+      if (hasLiveChat) {
+        pill.classList.add('visible');
+      } else {
+        pill.classList.remove('visible');
+      }
+    }
+
+    async function loadChannelPosts() {
+      try {
+        const res = await fetch('/api/channel/posts');
+        if (!res.ok) return;
+        const newPosts = await res.json();
+
+        const currentSignature = JSON.stringify(newPosts.map(p => ({
+          id: p.id,
+          status: p.status,
+          ticketId: p.ticketId,
+          queuePosition: p.queuePosition || 0,
+          updatedAt: p.updatedAt
+        })));
+
+        if (currentSignature === lastPostsSignature) return;
+
+        const feedScroll = document.getElementById('feedScroll');
+        const wasNearBottom = !feedScroll || (feedScroll.scrollHeight - feedScroll.scrollTop - feedScroll.clientHeight < 120);
+        const firstRender = lastPostsSignature === '';
+
+        posts = newPosts;
+        lastPostsSignature = currentSignature;
+        updateOneToOneActiveIndicator(newPosts);
+        renderPostsFeed(newPosts);
+
+        if (feedScroll && (firstRender || wasNearBottom)) {
+          feedScroll.scrollTop = feedScroll.scrollHeight;
+        }
+      } catch (err) {
+        console.error('Failed to load channel posts:', err);
+      }
+    }
+
+    function renderPostsFeed(postList) {
+      const feedColumn = document.getElementById('feedColumn');
+      if (!postList || postList.length === 0) {
+        feedColumn.innerHTML = `
+          <div class="empty-card">
+            <h3>No posts in ACT FAST IT HELP yet</h3>
+            <p>Click <strong>Post in channel</strong> below to submit an IT issue or query directly to the live VQA queue.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const chronological = [...postList].sort((a, b) => (a.id || 0) - (b.id || 0));
+      let html = '';
+      let lastDateLabel = '';
+
+      chronological.forEach(post => {
+        const dateLabel = formatDateHeader(post.createdAt);
+        if (dateLabel !== lastDateLabel) {
+          lastDateLabel = dateLabel;
+          html += `<div class="date-divider">${escapeHtml(dateLabel)}</div>`;
+        }
+
+        const initials = computeInitials(post.authorName || 'User');
+        const avatarBg = avatarGradientFor(post.authorEmail || post.authorName);
+        const timeText = formatTimeLabel(post.createdAt);
+        const statusClass = `status-${post.status || 'escalated'}`;
+        const showSubject = post.subject && post.content && !post.content.trim().startsWith(post.subject.trim().slice(0, 30));
+
+        html += `
+          <article class="post-card ${statusClass}" id="post-${post.id}">
+            <div class="post-main">
+              <div class="post-header">
+                <div class="post-author-row">
+                  <div class="avatar-circle" style="background: ${avatarBg};">${initials}</div>
+                  <div class="author-details">
+                    <span class="author-name">${escapeHtml(post.authorName)}</span>
+                    <span class="post-time">${timeText}</span>
+                  </div>
+                </div>
+                <div class="post-badges">
+                  ${renderStatusPill(post)}
+                  ${post.ticketId ? `<span class="ticket-pill">${escapeHtml(post.ticketId)}</span>` : ''}
+                </div>
+              </div>
+
+              ${showSubject ? `<div class="post-subject">${escapeHtml(post.subject)}</div>` : ''}
+              <div class="post-content">${escapeHtml(post.content || post.subject)}</div>
+            </div>
+
+            ${renderSubbar(post)}
+          </article>
+        `;
+      });
+
+      feedColumn.innerHTML = html;
+    }
+
+    function renderStatusPill(post) {
+      if (post.status === 'resolved') {
+        return `
+          <span class="status-pill resolved">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span>Resolved</span>
+          </span>
+        `;
+      }
+      if (post.status === 'in_progress') {
+        return `
+          <span class="status-pill live">
+            <span class="active-pulse-dot" style="width:6px;height:6px;"></span>
+            <span>1-to-1 Chat Active</span>
+          </span>
+        `;
+      }
+      const qPos = post.queuePosition ? ` (#${post.queuePosition})` : '';
+      return `<span class="status-pill queue">Queued${qPos}</span>`;
+    }
+
+    function renderSubbar(post) {
+      const ticketLabel = escapeHtml(post.ticketId || '');
+      if (post.status === 'in_progress') {
+        return `
+          <div class="post-subbar live-strip">
+            <span class="subbar-msg">
+              <span class="active-pulse-dot" style="width:7px;height:7px;"></span>
+              <span>Live Agent accepted ${ticketLabel} • One-on-one chat active in Microsoft Teams Chat</span>
+            </span>
+          </div>
+        `;
+      }
+      if (post.status === 'resolved') {
+        return `
+          <div class="post-subbar">
+            <span class="subbar-msg">
+              <span style="color:#107C41;font-weight:700;">✓</span>
+              <span>Ticket ${ticketLabel} resolved • Resolution message sent in Microsoft Teams Chat</span>
+            </span>
+          </div>
+        `;
+      }
+      const qText = post.queuePosition ? `Queue Position #${post.queuePosition} (First-Come First-Served)` : 'Waiting in VQA live queue';
+      return `
+        <div class="post-subbar">
+          <span class="subbar-msg">
+            <span style="color:#D97706;">●</span>
+            <span>${qText} • Ticket ${ticketLabel} routed to VQA</span>
+          </span>
+        </div>
+      `;
+    }
+
+    function openNewPostModal() {
+      document.getElementById('postModalOverlay').classList.add('active');
+      document.getElementById('postSubjectInput').value = '';
+      document.getElementById('postContentInput').value = '';
+      setTimeout(() => document.getElementById('postSubjectInput').focus(), 50);
+    }
+
+    function closeNewPostModal() {
+      document.getElementById('postModalOverlay').classList.remove('active');
+    }
+
+    function handleOverlayClick(event) {
+      if (event.target.id === 'postModalOverlay') {
+        closeNewPostModal();
+      }
+    }
+
+    async function handleCreatePost(event) {
+      event.preventDefault();
+      const subject = document.getElementById('postSubjectInput').value.trim();
+      const content = document.getElementById('postContentInput').value.trim();
+      if (!content) return;
+
+      const btn = document.getElementById('btnSubmitPost');
+      btn.disabled = true;
+      btn.innerText = 'Posting...';
+
+      try {
+        const res = await fetch('/api/channel/posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject,
+            content,
+            teamName: 'ACT FAST IT HELP',
+            channelName: 'General',
+            authorName: currentUser.name,
+            authorEmail: currentUser.email,
+            aadObjectId: currentUser.aadObjectId
+          })
+        });
+
+        btn.disabled = false;
+        btn.innerText = 'Post';
+
+        if (res.ok) {
+          closeNewPostModal();
+          lastPostsSignature = '';
+          await loadChannelPosts();
+          const feedScroll = document.getElementById('feedScroll');
+          if (feedScroll) feedScroll.scrollTop = feedScroll.scrollHeight;
+        } else {
+          alert('Could not submit post. Please try again.');
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerText = 'Post';
+        console.error('Error creating post:', err);
+      }
+    }
+
+    loadChannelPosts();
+    setInterval(loadChannelPosts, 1800);
+  </script>
+</body>
+</html>

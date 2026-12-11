@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Wipro Audio Streamer</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* ── Tab Bar ────────────────────────────────────────────── */
+    .tab-bar {
+      display: flex;
+      width: 100%;
+      gap: 0;
+      margin-bottom: 0;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px 8px;
+      border: none;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #f8fafc;
+      color: #6b7280;
+      letter-spacing: 0.02em;
+    }
+    .tab-btn:hover { background: #f1f5f9; color: #374151; }
+    .tab-btn.active { background: #fff; color: #1d4ed8; border-bottom-color: #1d4ed8; }
+    .tab-btn.linguera.active { color: #059669; border-bottom-color: #059669; }
+
+    .tab-panel { display: none; width: 100%; }
+    .tab-panel.active { display: block; }
+
+    /* ── Linguera Panel ─────────────────────────────────────── */
+    .linguera-panel {
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Status row */
+    .linguera-status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .linguera-status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .linguera-status-dot.connected { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.5); }
+    .linguera-status-dot.connecting { background: #f59e0b; animation: lingPulse 1s infinite; }
+    .linguera-status-dot.error { background: #ef4444; }
+    .linguera-status-label { font-size: 13px; font-weight: 600; color: #111827; flex: 1; }
+    .linguera-status-sub { font-size: 11px; color: #6b7280; }
+
+    /* Section title */
+    .linguera-section-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-bottom: 5px;
+    }
+
+    /* Device + Language drop-downs */
+    .linguera-select {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #d1d5db;
+      color: #111827;
+      font-size: 13px;
+      outline: none;
+      transition: border 0.15s;
+    }
+    .linguera-select:focus { border-color: #3b82f6; }
+
+    /* VQA output select (inherits .linguera-select look via inline style override) */
+    #vqaOutputDevice {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #d1d5db;
+      color: #111827;
+      font-size: 13px;
+      outline: none;
+    }
+
+    /* Lang row */
+    .linguera-lang-row {
+      display: flex; gap: 8px; align-items: center;
+    }
+    .linguera-lang-arrow { font-size: 16px; color: #9ca3af; flex-shrink: 0; }
+
+    /* How-to steps */
+    .linguera-step-list { display: flex; flex-direction: column; gap: 5px; }
+    .linguera-step {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 12px; color: #374151;
+    }
+    .linguera-step-num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #dcfce7; color: #15803d;
+      font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .linguera-btn {
+      width: 100%; padding: 12px;
+      border-radius: 8px; border: none;
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+    }
+    .linguera-btn.start { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+    .linguera-btn.start:hover { opacity: 0.87; transform: translateY(-1px); }
+    .linguera-btn.stop  { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; }
+    .linguera-btn.stop:hover { opacity: 0.87; transform: translateY(-1px); }
+    .linguera-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* Note text */
+    .linguera-note {
+      font-size: 11px; color: #6b7280;
+      line-height: 1.5; text-align: center; padding: 0 4px;
+    }
+    .linguera-note code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 11px; color: #374151; }
+    .linguera-note strong { color: #374151; }
+
+    /* Device label */
+    .device-label {
+      font-size: 11px; font-weight: 600;
+      color: #6b7280; margin-bottom: 4px; display: block;
+    }
+
+    @keyframes lingPulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+  </style>
+
+</head>
+
+<body>
+  <div class="outer-container">
+    <div class="container">
+      <!-- Header -->
+      <header class="header">
+        <div class="logo-container">
+          <img src="assets/wiproLogoBig.png" alt="Wipro Logo" class="logo"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <div class="logo-fallback" style="display: none;">WIPRO</div>
+        </div>
+        <div class="brand-info">
+          <div class="call-insight">
+            <div class="phone-icon">🎵</div>
+            <span class="title">Audio Streamer</span>
+          </div>
+          <span class="subtitle">Desktop Audio Capture &amp; Playback</span>
+        </div>
+      </header>
+
+      <!-- Tab Bar -->
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tabVqa" onclick="switchTab('vqa')">🔒 VQA Streamer</button>
+        <button class="tab-btn linguera" id="tabLinguera" onclick="switchTab('linguera')">🌐 Linguera Control</button>
+      </div>
+
+      <!-- VQA Streamer Panel -->
+      <div class="tab-panel active" id="panelVqa">
+        <main class="main-content">
+          <!-- Connection Status -->
+          <div id="connectionStatus" class="connection-status disconnected" style="display: none">
+            <div class="status-dot"></div>
+            <span id="connectionText">Disconnected</span>
+          </div>
+
+          <!-- Session Status -->
+          <div id="sessionStatus" class="connection-status disconnected" style="display: none">
+            <div class="status-dot"></div>
+            <span id="sessionText">No Session</span>
+          </div>
+
+          <!-- Status Display -->
+          <div class="status-container">
+            <div id="statusIndicator" class="status-indicator idle">
+              <span id="statusIcon">🎤</span>
+            </div>
+            <div id="statusText" class="status-text">Ready to Stream</div>
+            <div id="statusDescription" class="status-description">
+              System audio capture and speaker playback ready
+            </div>
+
+            <!-- Audio Visualizer -->
+            <div id="audioVisualizer" class="audio-visualizer">
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+              <div class="audio-bar"></div>
+            </div>
+
+            <!-- Volume Meter -->
+            <div id="volumeMeter" class="volume-meter">
+              <div class="volume-label">Audio Level</div>
+              <div class="volume-bar-container">
+                <div id="volumeBar" class="volume-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Control Button -->
+          <button id="startCapture" class="control-button">Start Audio Streaming</button>
+
+          <!-- Output Device Selector (VQA) -->
+          <div class="settings-panel" style="margin-top:10px">
+            <div class="setting-item" style="flex-direction:column;align-items:flex-start;gap:6px">
+              <label class="device-label">🔊 Playback Output Device</label>
+              <select id="vqaOutputDevice" class="linguera-select">
+                <option value="">⏳ Loading devices...</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Settings Panel -->
+          <div class="settings-panel">
+            <div class="setting-item">
+              <label for="serverUrl">Server URL:</label>
+              <input type="text" id="serverUrl" value="https://wipgenai.lwpcoe.com" readonly />
+            </div>
+            <div class="setting-item">
+              <label for="socketPath">Socket Path:</label>
+              <input type="text" id="socketPath" value="/vqa_live/socket.io/" readonly />
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <!-- Linguera Control Panel -->
+      <div class="tab-panel" id="panelLinguera">
+        <div class="linguera-panel">
+
+          <!-- Status row -->
+          <div class="linguera-status-row">
+            <div class="linguera-status-dot" id="lingStatusDot"></div>
+            <div>
+              <div class="linguera-status-label" id="lingStatusLabel">Not Connected</div>
+              <div class="linguera-status-sub" id="lingStatusSub">Linguera backend on port 5000</div>
+            </div>
+          </div>
+
+          <!-- How it works -->
+          <div>
+            <div class="linguera-section-title">How to Use</div>
+            <div class="linguera-step-list">
+              <div class="linguera-step"><div class="linguera-step-num">1</div><span>Connect your VB-Cable (mic → Cable-A input)</span></div>
+              <div class="linguera-step"><div class="linguera-step-num">2</div><span>Select source and target languages below</span></div>
+              <div class="linguera-step"><div class="linguera-step-num">3</div><span>Click <strong style="color:#34d399">Start Translation</strong> — live transcripts appear in the main app's Linguera panel</span></div>
+            </div>
+          </div>
+
+          <!-- Device selectors -->
+          <div>
+            <div class="linguera-section-title">Audio Devices</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div>
+                <label class="device-label">🎙️ Local Microphone (For Your Voice)</label>
+                <select id="lingLocalMic" class="linguera-select">
+                  <option value="">⏳ Loading devices...</option>
+                </select>
+              </div>
+              <div>
+                <label class="device-label">🔊 Local Speaker / Headphones (To Hear Translation)</label>
+                <select id="lingLocalSpeaker" class="linguera-select">
+                  <option value="">⏳ Loading devices...</option>
+                </select>
+              </div>
+              <div>
+                <label class="device-label">🎙️ Input Device (Teams / VB-Cable Output)</label>
+                <select id="lingInputDevice" class="linguera-select">
+                  <option value="">⏳ Loading devices...</option>
+                </select>
+              </div>
+              <div>
+                <label class="device-label">🔊 Output Device (VB-Cable Input → Teams)</label>
+                <select id="lingOutputDevice" class="linguera-select">
+                  <option value="">⏳ Loading devices...</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <!-- Translation Engine -->
+          <div>
+            <div class="linguera-section-title">Pipeline Engine</div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+              <select id="lingPipelineMode" class="linguera-select">
+                <option value="soniox_azure">🚀 Standard (Soniox + Azure)</option>
+                <option value="azure_only" selected>⚡ Performance (Azure Only)</option>
+                <option value="whisper_offline">🔒 Offline (Whisper Local)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Language selector -->
+          <div>
+            <div class="linguera-section-title">Languages</div>
+            <div class="linguera-lang-row">
+              <select id="lingSourceLang" class="linguera-select">
+                <option value="English" selected>&#127468;&#127463; English</option>
+                <option value="Hindi">🇮🇳 Hindi</option>
+                <option value="Spanish">🇪🇸 Spanish</option>
+                <option value="French">🇫🇷 French</option>
+                <option value="German">🇩🇪 German</option>
+                <option value="Arabic">🇸🇦 Arabic</option>
+                <option value="Chinese">🇨🇳 Chinese</option>
+                <option value="Japanese">🇯🇵 Japanese</option>
+                <option value="Portuguese">🇵🇹 Portuguese</option>
+                <option value="Tamil">Tamil</option>
+                <option value="Telugu">Telugu</option>
+              </select>
+              <div class="linguera-lang-arrow">→</div>
+              <select id="lingTargetLang" class="linguera-select">
+                <option value="Hindi">🇮🇳 Hindi</option>
+                <option value="English">🇬🇧 English</option>
+                <option value="Spanish">🇪🇸 Spanish</option>
+                <option value="French">🇫🇷 French</option>
+                <option value="German" selected>🇩🇪 German</option>
+                <option value="Arabic">🇸🇦 Arabic</option>
+                <option value="Chinese">🇨🇳 Chinese</option>
+                <option value="Japanese">🇯🇵 Japanese</option>
+                <option value="Portuguese">🇵🇹 Portuguese</option>
+                <option value="Tamil">Tamil</option>
+                <option value="Telugu">Telugu</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Control button -->
+          <button class="linguera-btn start" id="lingToggleBtn" onclick="lingueraToggle()">
+            ▶ Start Translation
+          </button>
+
+          <p class="linguera-note" id="lingNote">
+            Ensure the Linguera backend (<code>api_server.py</code>) is running on <strong>port 6789</strong> before starting.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== STARTUP CHECKLIST OVERLAY ===== -->
+  <div id="startupOverlay" class="startup-overlay">
+    <div class="startup-card">
+      <div class="startup-header">
+        <div class="startup-brand-icon">🎵</div>
+        <h2 class="startup-title">Audio Streamer</h2>
+        <p class="startup-subtitle">Running startup checks before streaming...</p>
+      </div>
+
+      <div class="checklist">
+        <!-- Check 1: Microphone -->
+        <div class="checklist-item" id="check-mic">
+          <div class="check-status-icon pending" id="check-mic-icon">⏳</div>
+          <div class="check-content">
+            <span class="check-label">🎙️ Microphone Device</span>
+            <span class="check-detail" id="check-mic-detail">Scanning audio devices...</span>
+          </div>
+        </div>
+
+        <!-- Check 2: Speaker -->
+        <div class="checklist-item" id="check-speaker">
+          <div class="check-status-icon pending" id="check-speaker-icon">⏳</div>
+          <div class="check-content">
+            <span class="check-label">🔊 Speaker / Output Device</span>
+            <span class="check-detail" id="check-speaker-detail">Scanning audio devices...</span>
+          </div>
+        </div>
+
+        <!-- Check 3: Session ID -->
+        <div class="checklist-item" id="check-session">
+          <div class="check-status-icon pending" id="check-session-icon">⏳</div>
+          <div class="check-content">
+            <span class="check-label">🔗 Session ID</span>
+            <span class="check-detail" id="check-session-detail">Waiting for frontend session...</span>
+          </div>
+        </div>
+
+        <!-- Check 4: Audio Streamer -->
+        <div class="checklist-item" id="check-streamer">
+          <div class="check-status-icon pending" id="check-streamer-icon">⏳</div>
+          <div class="check-content">
+            <span class="check-label">▶️ Audio Streamer Started</span>
+            <span class="check-detail" id="check-streamer-detail">Waiting for all checks to pass...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="startup-progress-wrap">
+        <div class="startup-progress-bar">
+          <div class="startup-progress-fill" id="startupProgressFill" style="width:0%"></div>
+        </div>
+        <span class="startup-progress-label" id="startupProgressLabel">0 / 4 checks passed</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="startup-actions">
+        <button id="retryChecks" class="retry-btn" style="display:none">🔄 Retry Checks</button>
+        <button id="skipChecklist" class="skip-btn">Skip &amp; Open App</button>
+      </div>
+
+      <p class="startup-note" id="startupNote">Open the frontend app to generate a session ID</p>
+    </div>
+  </div>
+
+  <!-- Footer fixed at bottom -->
+  <footer class="footer">
+    <div class="footer-content">
+      <div class="copyright">© 2025 Wipro Limited. All rights reserved.</div>
+      <div class="version">Audio Streamer v1.0.0 | Desktop Edition</div>
+    </div>
+  </footer>
+
+  <!-- Audio Elements for Playback -->
+  <audio id="playbackAudio" autoplay style="display: none"></audio>
+
+  <script src="socket.io.min.js"></script>
+  <script src="renderer.js"></script>
+</body>
+
+</html>
