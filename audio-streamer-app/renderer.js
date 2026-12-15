@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const volumeBar = document.getElementById("volumeBar");
 
   let isStreaming = false;
+  let userStopped = false;
   let socket = null;
   let currentStream = null;
   let audioContext = null;
@@ -244,8 +245,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   btn.addEventListener("click", async () => {
     if (!isStreaming) {
+      userStopped = false;
       startStreaming();
     } else {
+      userStopped = true;
       stopStreaming();
     }
   });
@@ -255,10 +258,33 @@ document.addEventListener("DOMContentLoaded", () => {
   // =========================================================
 
   async function startStreaming() {
+    if (userStopped) return;
+    if (autoReconnectTimer) {
+      clearTimeout(autoReconnectTimer);
+      autoReconnectTimer = null;
+    }
+
     try {
-      updateStatus("connecting", "Connecting...", "Establishing connection to server", "🔄");
+      updateStatus("connecting", "Connecting...", "Waiting for VQA Server (port 5989)...", "🔄");
       updateConnectionStatus("connecting", "Connecting to server...");
       btn.disabled = true;
+
+      // Verify VQA Backend on port 5989 is ready before acquiring audio stream
+      try {
+        const probe = await fetch("http://localhost:5989/api/status", { signal: AbortSignal.timeout(2500) });
+        if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
+      } catch (probeErr) {
+        console.warn("[Renderer] VQA server 5989 not ready yet, retrying in 3s...", probeErr?.message || "");
+        updateStatus("connecting", "Starting Server...", "Waiting for VQA Backend (port 5989) to finish loading...", "🔄");
+        updateConnectionStatus("connecting", "Waiting for server (5989)...");
+        btn.disabled = false;
+        if (!userStopped) {
+          autoReconnectTimer = setTimeout(() => {
+            if (!userStopped && !isStreaming) startStreaming();
+          }, 3000);
+        }
+        return;
+      }
 
       // Request display media with minimal video - mandatory for getDisplayMedia
       const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -343,9 +369,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
       socket.on("connect_error", (error) => {
         console.error("❌ Connection Error:", error);
-        updateStatus("error", "Connection Error", "Cannot connect to server", "❌");
-        updateConnectionStatus("disconnected", "Connection failed");
+        stopStreaming(true);
         resetUI();
+        if (!userStopped) {
+          updateStatus("connecting", "Reconnecting...", "Server not ready yet – retrying automatically...", "🔄");
+          updateConnectionStatus("connecting", "Retrying connection...");
+          clearTimeout(autoReconnectTimer);
+          autoReconnectTimer = setTimeout(() => {
+            if (!userStopped && !isStreaming) startStreaming();
+          }, 3000);
+        } else {
+          updateStatus("error", "Connection Error", "Cannot connect to server", "❌");
+          updateConnectionStatus("disconnected", "Connection failed");
+        }
       });
 
       processor.onaudioprocess = (e) => {

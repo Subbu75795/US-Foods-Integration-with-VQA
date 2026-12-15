@@ -27,6 +27,15 @@ if exist "backend copy\venv\Scripts\python.exe" (
     )
 )
 
+REM Start Wipro Audio Streamer (Electron) on port 4545 if not already running
+if exist "audio-streamer-app\node_modules\.bin\electron.cmd" (
+    netstat -aon | findstr :4545 | findstr LISTENING >nul 2>&1
+    if %ERRORLEVEL% NEQ 0 (
+        echo Starting Wipro Audio Streamer (Electron) on http://localhost:4545 ...
+        start "Wipro Audio Streamer (4545)" cmd /c "cd /d "%~dp0audio-streamer-app" && npx electron ."
+    )
+)
+
 REM Start VQA Frontend Dashboard on port 5173 if not already running
 netstat -aon | findstr :5173 | findstr LISTENING >nul 2>&1
 if %ERRORLEVEL% NEQ 0 (
