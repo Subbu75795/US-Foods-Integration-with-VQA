@@ -1,15 +1,174 @@
-﻿# ============================================================================
-# US Foods VQA + Audio Streamer + Teams Integration - Python Requirements
-# ============================================================================
-# Install Python dependencies inside backend copy/venv:
-#   pip install -r requirements.txt
+﻿# ==============================================================================
+# US FOODS - MICROSOFT TEAMS & VQA INTEGRATION: COMPLETE A-Z REQUIREMENTS
+# ==============================================================================
+# Repository : https://github.com/Subbu75795/US-Foods-Integration-with-VQA
+# Usage      : pip install -r requirements.txt  (valid pip file; all sections
+#              below marked with '#' are deployment specifications & docs)
 #
-# Required Node & Tunnel packages (installed automatically via npm install / run.bat):
-#   - Root (package.json): React, Vite, MSAL, Socket.IO client, Lucide, Radix UI
-#   - TeamsVQA (TeamsVQA/package.json): cloudflared (^0.9.0), @ngrok/ngrok (^1.7.0), exceljs (^4.4.0)
-#   - Audio Streamer (audio-streamer-app/package.json): electron, electron-audio-loopback, socket.io-client, express, cors
-#   - Optional static tunnel CLI (Windows): winget install Microsoft.devtunnel  (or run: npm run teams:permanent-tunnel)
-# ============================================================================
+# ------------------------------------------------------------------------------
+# 1. ARCHITECTURE & SERVICE COMPONENTS
+# ------------------------------------------------------------------------------
+# - VQA / CQA Frontend (src/, port 5173):
+#     React 18 + Vite 5 + MSAL SPA (/frontend_vqa_live/)
+# - Teams US Foods Bridge (TeamsVQA/server.mjs, port 3002):
+#     ACT FAST IT HELP channel UI, FCFS queue routing, ServiceNow sync,
+#     Microsoft Graph 1:1 Teams Chat bridge, Post-Chat Quality Analysis (.xlsx),
+#     SQLite storage (TeamsVQA/data/teams-vqa.sqlite), and public HTTPS tunnel.
+# - VQA Python AI & Audio Backend (backend copy/app.py, port 5989):
+#     Flask 3.1 + Socket.IO 5.6 server, Azure Speech / Soniox STT, PyTorch CPU,
+#     Silero VAD, SamLowe/roberta-base-go_emotions, spaCy en_core_web_lg, PII
+#     redaction, ServiceNow lookup, and optional MSSQL log shipping.
+# - Wipro Audio Streamer (audio-streamer-app/, port 4545 -> 5989):
+#     Desktop Electron 31 app capturing agent/system loopback audio on port 4545
+#     and streaming PCM frames to VQA Backend (http://localhost:5989).
+#
+# ------------------------------------------------------------------------------
+# 2. SERVER, COMPUTE & RUNTIME REQUIREMENTS
+# ------------------------------------------------------------------------------
+# [Production Server / Cloud VM (e.g., Azure VM or Azure App Service + VM)]
+# - OS             : Windows Server 2019/2022 or Ubuntu 22.04+ LTS (Linux)
+# - Minimum Sizing : 4 vCPU, 16 GB RAM, 40 GB SSD (Pilot / Demo)
+# - Recommended    : 8 vCPU, 32 GB RAM, 80+ GB SSD (Multi-Agent Production;
+#                    required for PyTorch + RoBERTa + Silero VAD + spaCy + Node)
+# - GPU (Optional) : NVIDIA CUDA GPU only if running heavy local LLM in Ollama
+# - Storage        : Persistent disk required for TeamsVQA/data/teams-vqa.sqlite
+#
+# [Agent Client Desktop]
+# - OS             : Windows 10 / Windows 11 (required for Electron desktop
+#                    system loopback audio capture via electron-audio-loopback)
+# - Browser        : Microsoft Edge or Google Chrome (modern Chromium)
+#
+# [Installed Software Runtimes]
+# - Node.js        : v22.5+ or v24 LTS (built-in `node:sqlite` required by
+#                    TeamsVQA/server.mjs) + npm 10+
+# - Python         : 3.10 - 3.12 (3.12 tested) + pip + venv
+# - Ollama (Opt.)  : Local LLM runtime on port 11434 (model: llama3.2, per
+#                    backend copy/config.py) if using local Phi/Llama Q&A
+# - Dev Tunnels CLI: Microsoft.devtunnel (optional on Windows for static
+#                    devtunnels.ms URL via: winget install Microsoft.devtunnel)
+#
+# ------------------------------------------------------------------------------
+# 3. DOMAIN, SSL, PORTS & FIREWALL / NETWORK REQUIREMENTS
+# ------------------------------------------------------------------------------
+# [Public HTTPS & SSL]
+# - Microsoft Teams REQUIRES a permanent trusted HTTPS URL (port 443) for the
+#   "ACT FAST IT HELP" tab inside US-Foods-IT-Help.zip (manifest.json).
+# - Production Option A (Recommended): Host behind corporate Azure App Service,
+#   Application Gateway, or Nginx/Caddy reverse proxy with custom domain + SSL
+#   certificate (permanent URL, zero tunnels or zip re-uploads needed).
+# - Pilot/Tunnel Option B:
+#     * Microsoft Dev Tunnels (`DEVTUNNEL_ID` -> permanent *.devtunnels.ms URL)
+#     * Cloudflare Named Tunnel (`CLOUDFLARE_TUNNEL_TOKEN` + custom domain)
+#     * Dedicated Ngrok Static Domain (`ENABLE_NGROK=true`, `NGROK_DOMAIN`)
+#     * Fallback: Detached Quick Cloudflare Tunnel (`AUTO_CLOUDFLARE=true`)
+#
+# [Service Ports]
+# - 443  (Inbound Public HTTPS) -> Reverse proxy / tunnel to TeamsVQA port 3002
+# - 5173 (Frontend UI)          -> VQA / CQA Live Workspace
+# - 3002 (Teams Bridge API)     -> Teams Channel, Graph sync, CQA Audits, SN
+# - 5989 (VQA Python Backend)   -> Audio Streamer Socket.IO + STT + Sentiment
+# - 4545 (Localhost Only)       -> Electron Wipro Audio Streamer session bridge
+# - 11434 (Localhost Optional)  -> Ollama LLM HTTP endpoint
+#
+# [Outbound Firewall Allowlist (Port 443 HTTPS)]
+# - https://login.microsoftonline.com        (Entra ID OAuth / MSAL)
+# - https://graph.microsoft.com              (Teams 1:1 Chat & User lookup)
+# - https://res.cdn.office.net               (Teams JS SDK 2.19.0)
+# - https://<instance>.service-now.com       (ServiceNow REST API)
+# - https://*.cognitiveservices.azure.com    (Azure AI Speech STT)
+# - https://api.soniox.com / wss://*.soniox.com (If STT_PROVIDER=soniox)
+# - https://huggingface.co / github.com      (Initial model download only)
+# - Optional Port 1433 (TCP)                 (Azure SQL / MSSQL if enabled)
+#
+# ------------------------------------------------------------------------------
+# 4. LICENSES, CLOUD SUBSCRIPTIONS & ADMIN APPROVALS
+# ------------------------------------------------------------------------------
+# 1) Microsoft 365 & Microsoft Teams Licenses:
+#    - Active Microsoft 365 / Teams license for every Employee (channel posts &
+#      1:1 Teams chat) and every VQA/CQA Support Agent.
+#    - Microsoft Teams Admin Permission to upload/approve US-Foods-IT-Help.zip
+#      in Teams Admin Center (Org-wide App Catalog or pilot sideloading policy).
+#
+# 2) Microsoft Entra ID (Azure AD) App Registrations & Consent:
+#    - App 1 (VQA Frontend MSAL SPA): `9297e893-98da-423c-8c1f-24c626c6c47a`
+#      (configured redirect URI: http(s)://<vqa-host>/frontend_vqa_live/)
+#    - App 2 (Teams 1:1 Graph Bridge): `GRAPH_CLIENT_ID` + `GRAPH_CLIENT_SECRET`
+#      (Web redirect URI: http://localhost:3002/api/auth/callback or prod HTTPS)
+#    - Mandatory Global Admin Consent for Delegated Graph Permissions:
+#        * User.Read
+#        * User.ReadBasic.All
+#        * Chat.Create
+#        * ChatMessage.Send
+#        * Chat.Read
+#        * offline_access
+#
+# 3) Speech-to-Text Cloud Subscription (Choose Azure Speech OR Soniox):
+#    - Azure AI Speech Resource (`AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`)
+#    - OR Soniox API Account (`SONIOX_API_KEY`, `STT_PROVIDER=soniox`)
+#
+# 4) ServiceNow License & API Service Account:
+#    - Active ServiceNow environment + API user (`SERVICENOW_USERNAME`,
+#      `SERVICENOW_PASSWORD`) with Incident (`incident`) create/read/update/resolve
+#      ACLs and optional KB/AI search permissions (`SN_X_USERTOKEN`).
+#
+# 5) Optional Azure / Telephony / Analytics Licenses:
+#    - Azure SQL Database / MSSQL (`MSSQL_SERVER`, `MSSQL_USER`, `MSSQL_PASSWORD`)
+#      for central telemetry & transcript log shipping (`ENABLE_LOG_SHIPPING`).
+#    - Azure Blob Storage (`VITE_AZURE_STORAGE_*`) for Audio Streamer installer /
+#      recording storage.
+#    - Genesys Cloud CX (`VITE_GENESYS_CLIENT_ID`, `GENESYS_CLIENT_*`) if using
+#      Genesys voice queue telephony.
+#    - Nexthink (`NEXTHINK_CLIENT_ID`, `NEXTHINK_CLIENT_SECRET`) if using live
+#      endpoint analytics & remote quick actions.
+#
+# ------------------------------------------------------------------------------
+# 5. ENVIRONMENT FILES & CONFIGURATION (NEVER COMMIT .env TO GIT)
+# ------------------------------------------------------------------------------
+# Copy each template and fill tenant secrets before launching:
+#   - Root            : .env.example              -> .env
+#   - VQA Backend     : "backend copy/.env.example" -> "backend copy/.env"
+#   - Teams Bridge    : TeamsVQA/.env.example     -> TeamsVQA/.env
+#
+# ------------------------------------------------------------------------------
+# 6. NODE.JS, ELECTRON & TUNNEL PACKAGE DEPENDENCIES
+# ------------------------------------------------------------------------------
+# Installed via npm in each package folder:
+# - Root (package.json):
+#     React 18.3, React DOM 18.3, React Router 6.26, @azure/msal-browser 4.14,
+#     @azure/msal-react 3.0, @azure/storage-blob 12.28, socket.io-client 4.8,
+#     @tanstack/react-query, Radix UI, Lucide React, Tailwind CSS, Vite 5.4
+# - Teams Bridge (TeamsVQA/package.json):
+#     cloudflared (^0.9.0), @ngrok/ngrok (^1.7.0), exceljs (^4.4.0),
+#     lucide-react (^0.462.0), react (^18.3.1), react-dom (^18.3.1),
+#     react-router-dom (^6.26.2), vite (^5.4.1)
+# - Wipro Audio Streamer (audio-streamer-app/package.json):
+#     electron (^31.3.0), electron-builder (^24.6.4),
+#     electron-audio-loopback (^1.0.3), socket.io-client (^4.7.2),
+#     express (^4.18.2), cors (^2.8.5)
+#
+# ------------------------------------------------------------------------------
+# 7. QUICK DEPLOYMENT COMMANDS (AFTER CLONING)
+# ------------------------------------------------------------------------------
+# Windows One-Click Setup & Launch:
+#   run.bat
+#
+# Manual Step-by-Step Setup:
+#   1) npm install && npm run build
+#   2) cd TeamsVQA && npm install && cd ..
+#   3) cd audio-streamer-app && npm install && cd ..
+#   4) python -m venv "backend copy\venv"
+#      "backend copy\venv\Scripts\activate"
+#      pip install -r requirements.txt
+#   5) Optional one-time static Teams tunnel: npm run teams:permanent-tunnel
+#   6) Launch services:
+#        - Backend (5989) : cd "backend copy" && python app.py
+#        - Audio (4545)   : cd audio-streamer-app && npx electron .
+#        - Teams (3002)   : npm run teams
+#        - VQA UI (5173)  : npm run start
+#
+# ------------------------------------------------------------------------------
+# 8. PYTHON PACKAGE REQUIREMENTS (pip install -r requirements.txt)
+# ------------------------------------------------------------------------------
 
 --extra-index-url https://download.pytorch.org/whl/cpu
 aiohappyeyeballs==2.6.1
