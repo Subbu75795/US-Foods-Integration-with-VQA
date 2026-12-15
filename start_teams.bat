@@ -28,11 +28,11 @@ if exist "backend copy\venv\Scripts\python.exe" (
 )
 
 REM Start Wipro Audio Streamer (Electron) on port 4545 if not already running
-if exist "audio-streamer-app\node_modules\.bin\electron.cmd" (
+if exist "audio-streamer-app\node_modules\electron" (
     netstat -aon | findstr :4545 | findstr LISTENING >nul 2>&1
     if %ERRORLEVEL% NEQ 0 (
         echo Starting Wipro Audio Streamer (Electron) on http://localhost:4545 ...
-        start "Wipro Audio Streamer (4545)" cmd /c "cd /d "%~dp0audio-streamer-app" && npx electron ."
+        start "Wipro Audio Streamer (4545)" cmd /c "cd /d "%~dp0audio-streamer-app" && set ELECTRON_RUN_AS_NODE=&& npm start"
     )
 )
 

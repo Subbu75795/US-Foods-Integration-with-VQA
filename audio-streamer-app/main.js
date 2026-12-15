@@ -58,10 +58,15 @@ function startPythonBackend() {
       return;
     }
     
-    // Development: run the python script directly
+    // Development: run the optional python script only if linguera/backend exists
     const cwd = path.join(__dirname, '..', 'linguera', 'backend');
     const backendScript = path.join(cwd, 'api_server.py');
     const venvDir = path.join(cwd, 'venv');
+
+    if (!fs.existsSync(backendScript)) {
+      console.log('[Main] Optional Linguera backend not present; running VQA Audio Streamer standalone.');
+      return;
+    }
     
     // Use the python from the virtual environment
     const pythonCmd = process.platform === 'win32' 

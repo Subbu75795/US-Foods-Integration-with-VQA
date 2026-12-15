@@ -116,7 +116,7 @@ start "VQA Backend (5989)" cmd /k "call venv\Scripts\activate.bat && python app.
 timeout /t 3 /nobreak >nul
 
 cd /d "%STREAMER_DIR%"
-start "Wipro Audio Streamer (4545)" cmd /k "npx electron ."
+start "Wipro Audio Streamer (4545)" cmd /k "set ELECTRON_RUN_AS_NODE=&& npm start"
 
 cd /d "%ROOT%"
 start "US Foods Teams Bridge (3002)" cmd /k "npm run teams"

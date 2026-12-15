@@ -4,8 +4,8 @@
   "description": "Wipro Desktop Audio Streamer with Socket.IO and Speaker Playback",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --dev",
+    "start": "node launch.cjs",
+    "dev": "node launch.cjs --dev",
     "build": "electron-builder",
     "build-win": "electron-builder --win",
     "build-portable": "electron-builder --win portable",
