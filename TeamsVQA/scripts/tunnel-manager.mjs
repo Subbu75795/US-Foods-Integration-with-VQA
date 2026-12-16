@@ -31,6 +31,17 @@ function findDevTunnelBinary() {
   if (localAppData) {
     const wingetCandidate = join(localAppData, 'Microsoft', 'WinGet', 'Links', 'devtunnel.exe');
     if (existsSync(wingetCandidate)) return wingetCandidate;
+    try {
+      const pkgsDir = join(localAppData, 'Microsoft', 'WinGet', 'Packages');
+      if (existsSync(pkgsDir)) {
+        for (const entry of readdirSync(pkgsDir)) {
+          if (entry.toLowerCase().startsWith('microsoft.devtunnel')) {
+            const p = join(pkgsDir, entry, 'devtunnel.exe');
+            if (existsSync(p)) return p;
+          }
+        }
+      }
+    } catch {}
   }
   return null;
 }

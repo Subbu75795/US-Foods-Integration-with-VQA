@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, execSync } from 'node:child_process';
@@ -19,6 +19,17 @@ function findDevTunnelBinary() {
   if (localAppData) {
     const wingetCandidate = join(localAppData, 'Microsoft', 'WinGet', 'Links', 'devtunnel.exe');
     if (existsSync(wingetCandidate)) return wingetCandidate;
+    try {
+      const pkgsDir = join(localAppData, 'Microsoft', 'WinGet', 'Packages');
+      if (existsSync(pkgsDir)) {
+        for (const entry of readdirSync(pkgsDir)) {
+          if (entry.toLowerCase().startsWith('microsoft.devtunnel')) {
+            const p = join(pkgsDir, entry, 'devtunnel.exe');
+            if (existsSync(p)) return p;
+          }
+        }
+      }
+    } catch {}
   }
   return null;
 }
@@ -111,6 +122,7 @@ const onData = (buf) => {
       try { hostChild.kill(); } catch {}
       setEnvKey('DEVTUNNEL_ID', tunnelId);
       setEnvKey('PUBLIC_BASE_URL', permanentUrl);
+      setEnvKey('AUTO_CLOUDFLARE', 'false');
       execFileSync(process.execPath, [packScript, permanentUrl, '--bump'], { stdio: 'inherit' });
       console.log('');
       console.log('================================================================');
