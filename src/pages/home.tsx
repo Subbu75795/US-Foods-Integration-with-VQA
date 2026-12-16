@@ -48,7 +48,8 @@ const HomePage = () => {
                         scopes: ["User.Read", "User.ReadBasic.All", "Chat.Create", "ChatMessage.Send", "Chat.Read"]
                     });
                     if (chatTok?.accessToken) {
-                        await fetch('http://127.0.0.1:3002/api/auth/token', {
+                        const cqaBase = (import.meta.env.VITE_CQA_SERVER_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
+                        await fetch(`${cqaBase}/api/auth/token`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ accessToken: chatTok.accessToken })

@@ -2895,7 +2895,7 @@ console.log(`  Microsoft Teams - VQA Integration API Server`);
 console.log(`  Teams User: ${TEAMS_USER.displayName} (${TEAMS_USER.email})`);
 console.log(`================================================================`);
 
-const port = Number(process.env.TEAMS_VQA_PORT || 3002);
+const port = Number(process.env.PORT || process.env.TEAMS_VQA_PORT || 3002);
 server.listen(port, async () => {
   console.log(`  Active on port ${port} -> http://localhost:${port}/api/cqa/requests`);
 

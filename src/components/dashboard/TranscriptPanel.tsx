@@ -10,6 +10,26 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
 const SOCKET_PATH = import.meta.env.VITE_SOCKET_PATH || '/socket.io/';
 
+const CQA_CHAT_SHORTCUTS = [
+  { cmd: '/gm', label: 'Good morning', message: 'Good morning' },
+  { cmd: '/ge', label: 'Good evening', message: 'Good evening' },
+  { cmd: '/ga', label: 'Good afternoon', message: 'Good afternoon' },
+  { cmd: '/greet', label: 'Welcome greeting', message: 'Hello, hi there welcome to the chat, how can I help you?' },
+  { cmd: '/wait', label: 'Wait a minute', message: 'Please wait for a minute' },
+  { cmd: '/resolved', label: 'Ticket resolved', message: 'Your raised ticket has been resolved' },
+] as const;
+
+function expandCqaShortcutText(value: string): string {
+  for (const s of CQA_CHAT_SHORTCUTS) {
+    const escaped = s.cmd.replace('/', '\\/');
+    const regex = new RegExp(`(^|\\s)${escaped}$`, 'i');
+    if (regex.test(value)) {
+      return value.replace(regex, `$1${s.message}`);
+    }
+  }
+  return value;
+}
+
 interface Message {
   id: number;
   sender: 'Agent' | 'Employee' | string;
@@ -117,6 +137,8 @@ const TranscriptPanel = forwardRef<TranscriptPanelRef, TranscriptPanelProps>(
     const [isAutoScroll, setIsAutoScroll] = useState(true);
     const [inputRole, setInputRole] = useState<'agent' | 'employee'>('agent');
     const [chatInput, setChatInput] = useState('');
+    const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
+    const [selectedShortcutIdx, setSelectedShortcutIdx] = useState(0);
 
     // Summary popup states
     const [showSummary, setShowSummary] = useState(false);
@@ -1727,73 +1749,126 @@ const TranscriptPanel = forwardRef<TranscriptPanelRef, TranscriptPanelProps>(
               {selectedTicket?.category === 'Live Transfer' && (
                 <div className="p-3 bg-[#0d1117] border-t border-gray-800/50 flex-shrink-0 w-full flex justify-center pb-2 relative z-20">
                 <div className="w-full relative">
-                  {/* Analyst Quick QA Action Chips */}
+                  {/* Corporate Quick Chat Shortcuts */}
                   <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!onLookupExistingTickets) return;
-                        const list = await onLookupExistingTickets();
-                        setExistingTicketsList(list || []);
-                      }}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-                    >
-                      🔍 Lookup Existing Tickets
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const kbTitle = knowledgeArticles?.[0]?.title || 'Enterprise IT Troubleshooting Guide';
-                        if (onMarkKbUsed) onMarkKbUsed(kbTitle);
-                        toast({ title: 'KB Logged for QA', description: `Knowledge Base reference logged (${kbTitle}).` });
-                      }}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-                    >
-                      📚 Log KB Reference
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setChatInput(`Your ServiceNow ticket number is ${selectedTicket?.number || ''}. Could you please confirm if your issue is resolved so I can close the ticket?`);
-                      }}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-900/40 hover:bg-blue-800/50 text-blue-200 border border-blue-700/50 cursor-pointer"
-                    >
-                      🎫 Share Ticket # & Confirm Resolution
-                    </button>
+                    {CQA_CHAT_SHORTCUTS.map((sc) => (
+                      <button
+                        key={sc.cmd}
+                        type="button"
+                        onClick={() => {
+                          setChatInput(sc.message);
+                          setSelectedShortcutIdx(0);
+                          chatTextareaRef.current?.focus();
+                        }}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-800/90 hover:bg-blue-900/50 text-slate-200 hover:text-blue-200 border border-slate-700 hover:border-blue-500/50 transition-colors cursor-pointer"
+                        title={sc.message}
+                      >
+                        <span className="font-mono text-blue-400 font-semibold mr-1">{sc.cmd}</span>
+                        <span className="text-slate-300">- {sc.label}</span>
+                      </button>
+                    ))}
                   </div>
-                  {/* Main Input Area */}
-                  <div className="flex bg-[#212121] rounded-2xl border border-gray-700 focus-within:border-gray-500 transition-all items-end p-2 shadow-lg">
-                    <textarea
-                      placeholder="Message as Agent (You)..."
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          if (chatInput.trim() && onSendMessage) {
-                            onSendMessage(chatInput.trim());
-                            setChatInput('');
-                          }
-                        }
-                      }}
-                      className="bg-transparent border-none text-gray-100 text-[13px] w-full focus:outline-none resize-none px-3 py-1.5 min-h-[36px] max-h-32 custom-scrollbar"
-                      rows={1}
-                      style={{ lineHeight: '1.5' }}
-                    />
-                    <button
-                      onClick={() => {
-                        if (chatInput.trim() && onSendMessage) {
-                          onSendMessage(chatInput.trim());
-                          setChatInput('');
-                        }
-                      }}
-                      disabled={!chatInput.trim()}
-                      className={`p-2 rounded-xl flex-shrink-0 transition-all ${chatInput.trim() ? 'bg-white text-black hover:bg-gray-200 cursor-pointer' : 'bg-gray-700 text-gray-500 cursor-not-allowed'}`}
-                      title="Send Message"
-                    >
-                      <Send className="w-5 h-5" />
-                    </button>
-                  </div>
+                  {(() => {
+                    const slashMatch = chatInput.match(/(?:^|\s)(\/[a-z]*)$/i);
+                    const query = slashMatch ? slashMatch[1].toLowerCase() : '';
+                    const matchingShortcuts = query
+                      ? CQA_CHAT_SHORTCUTS.filter((s) => s.cmd.startsWith(query))
+                      : [];
+                    const clampedIdx = matchingShortcuts.length > 0
+                      ? Math.min(selectedShortcutIdx, matchingShortcuts.length - 1)
+                      : 0;
+
+                    const applyShortcut = (sc: (typeof CQA_CHAT_SHORTCUTS)[number]) => {
+                      const next = chatInput.replace(/(?:^|\s)\/[a-z]*$/i, (full) =>
+                        (full.startsWith(' ') ? ' ' : '') + sc.message
+                      );
+                      setChatInput(next);
+                      setSelectedShortcutIdx(0);
+                      chatTextareaRef.current?.focus();
+                    };
+
+                    return (
+                      <>
+                        {matchingShortcuts.length > 0 && (
+                          <div className="mb-1.5 rounded-xl bg-[#161b22] border border-blue-500/40 shadow-2xl overflow-hidden">
+                            {matchingShortcuts.map((sc, idx) => (
+                              <button
+                                key={sc.cmd}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  applyShortcut(sc);
+                                }}
+                                className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer ${
+                                  idx === clampedIdx ? 'bg-blue-600/30 text-white' : 'text-slate-300 hover:bg-slate-800'
+                                }`}
+                              >
+                                <span className="font-mono font-bold text-blue-400 flex-shrink-0">{sc.cmd}</span>
+                                <span className="truncate text-slate-200 flex-1">{sc.message}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {/* Main Input Area */}
+                        <div className="flex bg-[#212121] rounded-2xl border border-gray-700 focus-within:border-gray-500 transition-all items-end p-2 shadow-lg">
+                          <textarea
+                            ref={chatTextareaRef}
+                            placeholder="Message as Agent (You)... Type / for shortcuts (/gm, /ga, /ge, /greet, /wait, /resolved)"
+                            value={chatInput}
+                            onChange={(e) => {
+                              const expanded = expandCqaShortcutText(e.target.value);
+                              setChatInput(expanded);
+                              setSelectedShortcutIdx(0);
+                            }}
+                            onKeyDown={(e) => {
+                              if (matchingShortcuts.length > 0) {
+                                if (e.key === 'ArrowDown') {
+                                  e.preventDefault();
+                                  setSelectedShortcutIdx((clampedIdx + 1) % matchingShortcuts.length);
+                                  return;
+                                }
+                                if (e.key === 'ArrowUp') {
+                                  e.preventDefault();
+                                  setSelectedShortcutIdx((clampedIdx - 1 + matchingShortcuts.length) % matchingShortcuts.length);
+                                  return;
+                                }
+                                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+                                  e.preventDefault();
+                                  applyShortcut(matchingShortcuts[clampedIdx]);
+                                  return;
+                                }
+                              }
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                const finalMsg = expandCqaShortcutText(chatInput).trim();
+                                if (finalMsg && onSendMessage) {
+                                  onSendMessage(finalMsg);
+                                  setChatInput('');
+                                }
+                              }
+                            }}
+                            className="bg-transparent border-none text-gray-100 text-[13px] w-full focus:outline-none resize-none px-3 py-1.5 min-h-[36px] max-h-32 custom-scrollbar"
+                            rows={1}
+                            style={{ lineHeight: '1.5' }}
+                          />
+                          <button
+                            onClick={() => {
+                              const finalMsg = expandCqaShortcutText(chatInput).trim();
+                              if (finalMsg && onSendMessage) {
+                                onSendMessage(finalMsg);
+                                setChatInput('');
+                              }
+                            }}
+                            disabled={!chatInput.trim()}
+                            className={`p-2 rounded-xl flex-shrink-0 transition-all ${chatInput.trim() ? 'bg-white text-black hover:bg-gray-200 cursor-pointer' : 'bg-gray-700 text-gray-500 cursor-not-allowed'}`}
+                            title="Send Message"
+                          >
+                            <Send className="w-5 h-5" />
+                          </button>
+                        </div>
+                      </>
+                    );
+                  })()}
                   <div className="flex items-center justify-between mt-2 px-1">
                     <div className="text-[11px] text-gray-500">
                       Press Enter to send, Shift + Enter for new line. AI Sentiment Analysis updates live.

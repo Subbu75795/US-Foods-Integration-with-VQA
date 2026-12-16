@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: usfoods-act-fast-it-help
+    runtime: node
+    rootDir: TeamsVQA
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    envVars:
+      - key: AUTO_CLOUDFLARE
+        value: "false"
+      - key: ENABLE_NGROK
+        value: "false"
+      - key: LOCK_TEAMS_ZIP
+        value: "true"
+      - key: SERVICENOW_INSTANCE
+        sync: false
+      - key: SERVICENOW_USERNAME
+        sync: false
+      - key: SERVICENOW_PASSWORD
+        sync: false
+      - key: GRAPH_CLIENT_ID
+        sync: false
+      - key: GRAPH_CLIENT_SECRET
+        sync: false
+      - key: GRAPH_TENANT_ID
+        sync: false

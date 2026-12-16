@@ -848,8 +848,9 @@ const Index = () => {
   const handleConnectTeamsGraph = useCallback(() => {
     const activeEmail = userEmail || msalInstance.getActiveAccount()?.username || '';
     const hintParam = /kodee/i.test(activeEmail) ? `?login_hint=${encodeURIComponent(activeEmail)}` : '';
-    window.open(`http://localhost:3002/api/auth/login${hintParam}`, 'teamsGraphOAuth', 'width=540,height=660');
-  }, [userEmail]);
+    const cqaOAuthBase = (activeCqaServer || 'http://localhost:3002').replace('127.0.0.1', 'localhost');
+    window.open(`${cqaOAuthBase}/api/auth/login${hintParam}`, 'teamsGraphOAuth', 'width=540,height=660');
+  }, [userEmail, activeCqaServer]);
 
   const ensureTeamsGraphOnAction = useCallback(() => {
     if (!teamsGraphStatusLoadedRef.current || teamsGraphStatus.authenticated) return;

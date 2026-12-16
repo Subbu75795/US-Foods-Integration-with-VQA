@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "teams": "node TeamsVQA/server.mjs",
+    "teams:lock-zip": "node TeamsVQA/scripts/lock-permanent-zip.mjs",
     "teams:permanent-tunnel": "TeamsVQA\\scripts\\setup-permanent-devtunnel.bat",
     "build": "vite build",
     "build:dev": "vite build --mode development",

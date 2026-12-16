@@ -30,8 +30,10 @@ export interface LiveTransferRequest {
   _serverUrl?: string;
 }
 
+const DEFAULT_CQA_SERVER = (import.meta.env.VITE_CQA_SERVER_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
+
 const CQA_SERVERS = [
-  'http://127.0.0.1:3002'
+  DEFAULT_CQA_SERVER
 ];
 
 async function fetchFromAllServers(endpoint: string, options?: RequestInit): Promise<LiveTransferRequest[]> {
@@ -93,7 +95,7 @@ async function sendRequestToCqa(endpoint: string, options?: RequestInit, preferS
 export const useTransferRequests = () => {
   const [requests, setRequests] = useState<LiveTransferRequest[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [activeCqaServer, setActiveCqaServer] = useState<string>('http://127.0.0.1:3002');
+  const [activeCqaServer, setActiveCqaServer] = useState<string>(DEFAULT_CQA_SERVER);
 
   // Fetch initial requests
   useEffect(() => {

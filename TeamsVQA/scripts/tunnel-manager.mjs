@@ -87,6 +87,9 @@ function updateEnvUrlKeys(envPath, publicUrl) {
 
 function syncTeamsZipIfUrlChanged(teamsVqaDir, publicUrl) {
   try {
+    if (String(process.env.LOCK_TEAMS_ZIP || '').trim().toLowerCase() === 'true') {
+      return false;
+    }
     const manifestPath = join(teamsVqaDir, 'usfoods-teams-app', 'manifest.json');
     if (!existsSync(manifestPath)) return false;
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -143,6 +146,27 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
   const ngrokDomain = String(process.env.NGROK_DOMAIN || '').trim();
   const cfToken = String(process.env.CLOUDFLARE_TUNNEL_TOKEN || '').trim();
   const existingPublicUrl = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/$/, '');
+
+  // Cloud / Production Deployment Mode (Azure App Service, Render, Railway, or company reverse proxy)
+  const cloudUrl = (
+    process.env.RENDER_EXTERNAL_URL ||
+    (process.env.WEBSITE_HOSTNAME ? `https://${process.env.WEBSITE_HOSTNAME}` : '') ||
+    (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '')
+  ).trim().replace(/\/$/, '');
+
+  if (cloudUrl) {
+    tunnelState = {
+      provider: 'cloud-permanent',
+      url: cloudUrl,
+      online: true,
+      lastError: null,
+      updatedAt: new Date().toISOString()
+    };
+    updateEnvUrlKeys(envPath, cloudUrl);
+    syncTeamsZipIfUrlChanged(teamsVqaDir, cloudUrl);
+    console.log(`  Permanent Cloud Host Active (No Tunnel Needed) -> ${cloudUrl}`);
+    return;
+  }
 
   // 0. Permanent Microsoft Dev Tunnel mode (free fixed URL across restarts AND laptop reboots)
   if (devTunnelId) {
