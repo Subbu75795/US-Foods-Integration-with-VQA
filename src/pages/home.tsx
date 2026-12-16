@@ -42,35 +42,19 @@ const HomePage = () => {
             });
             if (loginResponse) {
                 // Attempt silent Graph Chat token forwarding if VQA account already has permissions
-                let graphReady = false;
                 try {
                     const chatTok = await instance.acquireTokenSilent({
                         account: loginResponse.account,
                         scopes: ["User.Read", "User.ReadBasic.All", "Chat.Create", "ChatMessage.Send", "Chat.Read"]
                     });
                     if (chatTok?.accessToken) {
-                        const tokRes = await fetch('http://127.0.0.1:3002/api/auth/token', {
+                        await fetch('http://127.0.0.1:3002/api/auth/token', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ accessToken: chatTok.accessToken })
-                        }).catch(() => null);
-                        if (tokRes?.ok) graphReady = true;
+                        }).catch(() => {});
                     }
                 } catch {}
-
-                if (!graphReady) {
-                    try {
-                        const stRes = await fetch('http://127.0.0.1:3002/api/auth/status');
-                        const st = stRes.ok ? await stRes.json() : null;
-                        if (st && st.configured && !st.authenticated) {
-                            const hint = encodeURIComponent(loginResponse.account?.username || '');
-                            const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
-                            const returnTo = encodeURIComponent(`${window.location.origin}${baseUrl}index`);
-                            window.location.href = `http://localhost:3002/api/auth/login?login_hint=${hint}&return_to=${returnTo}`;
-                            return;
-                        }
-                    } catch {}
-                }
 
                 navigate('/index', { replace: true });
             }

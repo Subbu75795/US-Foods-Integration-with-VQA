@@ -846,17 +846,20 @@ const Index = () => {
   }, [refreshTeamsGraphStatus, toast]);
 
   const handleConnectTeamsGraph = useCallback(() => {
-    const emailHint = userEmail || msalInstance.getActiveAccount()?.username || '';
-    const hintParam = emailHint ? `?login_hint=${encodeURIComponent(emailHint)}` : '';
+    const activeEmail = userEmail || msalInstance.getActiveAccount()?.username || '';
+    const hintParam = /kodee/i.test(activeEmail) ? `?login_hint=${encodeURIComponent(activeEmail)}` : '';
     window.open(`http://localhost:3002/api/auth/login${hintParam}`, 'teamsGraphOAuth', 'width=540,height=660');
   }, [userEmail]);
 
   const ensureTeamsGraphOnAction = useCallback(() => {
     if (!teamsGraphStatusLoadedRef.current || teamsGraphStatus.authenticated) return;
+    const activeEmail = userEmail || msalInstance.getActiveAccount()?.username || '';
+    // Only auto-open Microsoft OAuth popup for approved Kodee account; never block other users with admin consent prompt
+    if (!/kodee/i.test(activeEmail)) return;
     if (Date.now() - lastTeamsOAuthAttemptRef.current < 20000) return;
     lastTeamsOAuthAttemptRef.current = Date.now();
     handleConnectTeamsGraph();
-  }, [teamsGraphStatus.authenticated, handleConnectTeamsGraph]);
+  }, [teamsGraphStatus.authenticated, userEmail, handleConnectTeamsGraph]);
 
   const refreshCqaAuditCount = useCallback(async () => {
     try {
