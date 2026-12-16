@@ -36,10 +36,12 @@ if (newUrl) {
   manifest.staticTabs[0].websiteUrl = tabUrl;
   manifest.configurableTabs[0].configurationUrl = `${cleanUrl}config.html`;
 
-  if (!manifest.validDomains.includes(domain)) {
-    manifest.validDomains.unshift(domain);
-  }
-  manifest.validDomains = manifest.validDomains.filter(d => d === domain || !d.endsWith('.trycloudflare.com'));
+  manifest.validDomains = (manifest.validDomains || []).filter(d => {
+    if (!d || d.startsWith('*.')) return false;
+    if (d === domain) return true;
+    return !/\.(trycloudflare\.com|lhr\.life|ngrok-free\.(app|dev)|ngrok\.io)$/i.test(d);
+  });
+  manifest.validDomains = [domain, ...manifest.validDomains.filter(d => d !== domain)];
   manifest.validDomains = Array.from(new Set(manifest.validDomains)).slice(0, 16);
 }
 
