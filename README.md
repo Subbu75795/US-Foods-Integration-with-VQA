@@ -15,12 +15,12 @@ Complete end-to-end workspace integrating **Wipro Live Workspace (VQA & CQA)**, 
 
 ---
 
-## Quick Start After Cloning
+## Quick Start After Cloning (For New Users)
 
 ### 1. Clone & Configure Environment Files
 ```bash
-git clone -b USF_VQA https://github.com/Kodeeswaran-27/myLivaUpdatedUI.git
-cd myLivaUpdatedUI
+git clone https://github.com/Subbu75795/US-Foods-Integration-with-VQA.git
+cd US-Foods-Integration-with-VQA
 ```
 
 Copy each `.env.example` to `.env` and fill in your tenant/API keys (never commit `.env` files):
@@ -28,28 +28,39 @@ Copy each `.env.example` to `.env` and fill in your tenant/API keys (never commi
 - `backend copy/.env.example` -> `backend copy/.env`
 - `TeamsVQA/.env.example` -> `TeamsVQA/.env`
 
-### 2. One-Click Setup & Launch (Windows)
-Run `run.bat` to install dependencies (Node + Python venv + Electron), build the frontend, and start all four services (`5989`, `4545`, `3002`, `5173`):
-```cmd
-run.bat
+### 2. Install Dependencies
+```bash
+npm install
+npm --prefix TeamsVQA install
 ```
 
-Or start just the Teams Bridge + VQA Frontend after setup:
-```cmd
-start_teams.bat
-```
-
-### 3. Permanent Static Teams Tunnel URL (Optional One-Time Setup)
-By default `TeamsVQA` runs a detached Cloudflare tunnel (`TeamsVQA/scripts/tunnel-manager.mjs`) that survives Node restarts while the PC stays on. To lock a **permanent static URL** (`*.devtunnels.ms`) that never changes across laptop reboots:
-```cmd
+### 3. One-Time Permanent Teams Tunnel Setup (Per PC — Sign In With Microsoft Account Once)
+Creates your own permanent Microsoft Dev Tunnel URL (`https://<id>-3002.<region>.devtunnels.ms`), saves `DEVTUNNEL_ID` and `LOCK_TEAMS_ZIP=true` in `TeamsVQA/.env`, and builds your permanent `US-Foods-IT-Help.zip` once so you never need to re-upload `.zip` after restarts:
+```bash
 npm run teams:permanent-tunnel
 ```
-Then upload the generated `US-Foods-IT-Help.zip` once in Microsoft Teams.
+Upload the generated `US-Foods-IT-Help.zip` once in Microsoft Teams (`Apps -> Manage your apps -> Upload a custom app`).
+
+*(Optional Cloud Hosting: Deploy `TeamsVQA/` via `render.yaml` or Azure App Service and lock one shared URL with `npm run teams:lock-zip -- https://your-permanent-url`.)*
+
+### 4. Activate & Run the Application
+Start the complete VQA workspace (Python Backend `5989` + Wipro Audio Streamer `4545` + VQA UI `5173`):
+```bash
+./run.bat
+```
+
+Activate the US Foods Teams bridge server (`port 3002` + your permanent tunnel):
+```bash
+node TeamsVQA/server.mjs
+# or:
+npm run teams
+```
 
 ---
 
 ## Core Workflows Included
 - **VQA Voice & Audio Streaming:** `backend copy/app.py` (`5989`) pairs with `audio-streamer-app` (`4545`) for real-time audio streaming, live transcription, and sentiment graphs.
-- **US Foods Teams Channel (`ACT FAST IT HELP`):** Employees post IT queries directly in Teams -> ServiceNow incident created (`INC...`) -> First-Come First-Served call/queue alert in VQA -> opens in CQA.
+- **US Foods Teams Channel (`ACT FAST IT HELP`):** Employees post IT queries directly in Teams -> ServiceNow incident created (`INC...`) -> First-Come First-Served call/queue alert in VQA (supports multiple simultaneous calls in `Live Call Queue`) -> opens in CQA.
+- **CQA Corporate Chat Shortcuts:** Type `/` or exact commands in the CQA chat box (`/gm`, `/ga`, `/ge`, `/greet`, `/wait`, `/resolved`) or click the shortcut pills to auto-expand full corporate responses.
 - **1:1 Microsoft Teams Chat <-> CQA Sync:** Signing into VQA with an authorized Microsoft account automatically connects the Microsoft Graph chat bridge so CQA messages and employee replies sync bi-directionally in Microsoft Teams 1:1 Chat, including resolution confirmation on End Conversation.
 - **Post-Chat Quality Analysis:** Evaluates closed CQA sessions across 44 QA parameters with one-click `<TICKET_ID>.xlsx` report export and interactive Excel Sheet View.

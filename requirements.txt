@@ -10,10 +10,12 @@
 # ------------------------------------------------------------------------------
 # - VQA / CQA Frontend (src/, port 5173):
 #     React 18 + Vite 5 + MSAL SPA (/frontend_vqa_live/)
-# - Teams US Foods Bridge (TeamsVQA/server.mjs, port 3002):
-#     ACT FAST IT HELP channel UI, FCFS queue routing, ServiceNow sync,
-#     Microsoft Graph 1:1 Teams Chat bridge, Post-Chat Quality Analysis (.xlsx),
-#     SQLite storage (TeamsVQA/data/teams-vqa.sqlite), and public HTTPS tunnel.
+# - Teams US Foods Bridge (TeamsVQA/server.mjs, port 3002 or cloud PORT):
+#     ACT FAST IT HELP channel UI, FCFS queue routing (single + multi-call queue),
+#     ServiceNow sync, Microsoft Graph 1:1 Teams Chat bridge, CQA corporate slash
+#     shortcuts (/gm, /ga, /ge, /greet, /wait, /resolved), Post-Chat Quality
+#     Analysis (.xlsx), SQLite storage (TeamsVQA/data/teams-vqa.sqlite), cloud
+#     deploy support (render.yaml), and locked permanent Teams .zip packaging.
 # - VQA Python AI & Audio Backend (backend copy/app.py, port 5989):
 #     Flask 3.1 + Socket.IO 5.6 server, Azure Speech / Soniox STT, PyTorch CPU,
 #     Silero VAD, SamLowe/roberta-base-go_emotions, spaCy en_core_web_lg, PII
@@ -128,6 +130,10 @@
 #   - Root            : .env.example              -> .env
 #   - VQA Backend     : "backend copy/.env.example" -> "backend copy/.env"
 #   - Teams Bridge    : TeamsVQA/.env.example     -> TeamsVQA/.env
+#   - Frontend (`src/`): optionally set `VITE_CQA_SERVER_URL` in `.env` when
+#     pointing VQA to a cloud-hosted TeamsVQA instance (defaults to 127.0.0.1:3002).
+#   - Permanent Teams URL lock (`TeamsVQA/.env`): `LOCK_TEAMS_ZIP=true` + `DEVTUNNEL_ID`
+#     (set automatically via `npm run teams:permanent-tunnel` or `npm run teams:lock-zip`).
 #
 # ------------------------------------------------------------------------------
 # 6. NODE.JS, ELECTRON & TUNNEL PACKAGE DEPENDENCIES
@@ -149,8 +155,12 @@
 # ------------------------------------------------------------------------------
 # 7. QUICK DEPLOYMENT COMMANDS (AFTER CLONING)
 # ------------------------------------------------------------------------------
-# Windows One-Click Setup & Launch:
-#   run.bat
+# Windows Setup & Launch Commands:
+#   npm install
+#   npm --prefix TeamsVQA install
+#   npm run teams:permanent-tunnel   (1-time Microsoft sign-in -> permanent Teams .zip)
+#   ./run.bat                        (launches VQA Backend 5989 + Audio 4545 + UI 5173 + Teams)
+#   node TeamsVQA/server.mjs         (or `npm run teams` -> activates USF Teams server)
 #
 # Manual Step-by-Step Setup:
 #   1) npm install && npm run build
@@ -159,11 +169,12 @@
 #   4) python -m venv "backend copy\venv"
 #      "backend copy\venv\Scripts\activate"
 #      pip install -r requirements.txt
-#   5) Optional one-time static Teams tunnel: npm run teams:permanent-tunnel
+#   5) Permanent Teams tunnel (once per PC): npm run teams:permanent-tunnel
+#      Or lock a cloud URL once: npm run teams:lock-zip -- https://your-permanent-url
 #   6) Launch services:
 #        - Backend (5989) : cd "backend copy" && python app.py
 #        - Audio (4545)   : cd audio-streamer-app && npx electron .
-#        - Teams (3002)   : npm run teams
+#        - Teams (3002)   : node TeamsVQA/server.mjs  (or: npm run teams)
 #        - VQA UI (5173)  : npm run start
 #
 # ------------------------------------------------------------------------------

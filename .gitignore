@@ -39,6 +39,8 @@ TeamsVQA/data/
 
 # Generated Teams packages & local scratch/backups
 *.zip
+!US-Foods-IT-Help.zip
+!TeamsVQA/US-Foods-IT-Help.zip
 .vscode/
 .deployment
 scratch/
