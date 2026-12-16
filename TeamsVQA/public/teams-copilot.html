@@ -1052,6 +1052,7 @@
         btn.disabled = false;
         btn.innerText = 'Post';
         console.error('Error creating post:', err);
+        alert('Could not submit post to ACT FAST IT HELP (' + (err?.message || 'Tunnel/network timeout') + '). Please reload this Teams tab and try again.');
       }
     }
 

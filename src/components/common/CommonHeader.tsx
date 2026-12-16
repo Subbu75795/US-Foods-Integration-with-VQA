@@ -313,7 +313,7 @@ const CommonHeader: React.FC<CommonHeaderProps> = ({
                                             className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-medium transition-colors whitespace-nowrap flex-shrink-0 cursor-pointer hover:opacity-90"
                                             style={teamsGraphConnected
                                                 ? { background: 'rgba(16, 185, 129, 0.16)', color: '#6ee7b7', borderColor: 'rgba(16, 185, 129, 0.45)' }
-                                                : { background: 'rgba(245, 158, 11, 0.18)', color: '#fcd34d', borderColor: 'rgba(245, 158, 11, 0.5)' }
+                                                : { background: 'rgba(100, 116, 139, 0.16)', color: '#cbd5e1', borderColor: 'rgba(148, 163, 184, 0.35)' }
                                             }
                                             title={teamsGraphConnected
                                                 ? `Teams 1:1 Chat Connected (${teamsGraphEmail}) • Click to manage`

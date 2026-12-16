@@ -1,12 +1,12 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
   "manifestVersion": "1.25",
-  "version": "1.0.41",
+  "version": "1.0.45",
   "id": "c8a4f291-7b3d-4e92-a814-2f59d6c01e48",
   "supportsChannelFeatures": "tier1",
   "developer": {
     "name": "US Foods IT",
-    "websiteUrl": "https://dd5bfcc50fd4e2.app.lhr.life/",
+    "websiteUrl": "https://injuries-psi-developer-suite.trycloudflare.com/",
     "privacyUrl": "https://www.usfoods.com/privacy-policy.html",
     "termsOfUseUrl": "https://www.usfoods.com/terms-of-use.html"
   },
@@ -28,8 +28,8 @@
     {
       "entityId": "usFoodsItHelpChannelTab",
       "name": "ACT FAST IT HELP",
-      "contentUrl": "https://dd5bfcc50fd4e2.app.lhr.life/?upn={userPrincipalName}&name={userDisplayName}&tid={tid}",
-      "websiteUrl": "https://dd5bfcc50fd4e2.app.lhr.life/?upn={userPrincipalName}&name={userDisplayName}&tid={tid}",
+      "contentUrl": "https://injuries-psi-developer-suite.trycloudflare.com/?upn={userPrincipalName}&name={userDisplayName}&tid={tid}",
+      "websiteUrl": "https://injuries-psi-developer-suite.trycloudflare.com/?upn={userPrincipalName}&name={userDisplayName}&tid={tid}",
       "scopes": [
         "personal"
       ]
@@ -37,7 +37,7 @@
   ],
   "configurableTabs": [
     {
-      "configurationUrl": "https://dd5bfcc50fd4e2.app.lhr.life/config.html",
+      "configurationUrl": "https://injuries-psi-developer-suite.trycloudflare.com/config.html",
       "canUpdateConfiguration": true,
       "scopes": [
         "team",
@@ -54,7 +54,7 @@
     "messageTeamMembers"
   ],
   "validDomains": [
-    "dd5bfcc50fd4e2.app.lhr.life",
+    "injuries-psi-developer-suite.trycloudflare.com",
     "wipgenai.lwpcoe.com",
     "directline.botframework.com"
   ]

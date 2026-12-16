@@ -416,6 +416,29 @@ const RightColumn: React.FC<RightColumnProps & RightColumnExtraProps> = ({
       )}
 
       {/* Either Live Queue or Conversation Panel */}
+      {dashboardMode !== 'CQA' && pendingQueueCount > 0 && activeView === 'conversation' && (
+        <button
+          type="button"
+          onClick={() => setActiveView('queue')}
+          style={{
+            background: 'rgba(59,130,246,0.16)',
+            border: '1px solid rgba(59,130,246,0.4)',
+            borderRadius: '8px',
+            padding: '6px 12px',
+            color: '#93c5fd',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexShrink: 0,
+          }}
+        >
+          <span>Live Call Queue ({pendingQueueCount} waiting)</span>
+          <span>View Queue →</span>
+        </button>
+      )}
       {dashboardMode !== 'CQA' && activeView === 'queue' ? (
         <div style={{ flex: 1, overflow: 'hidden', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <LiveCallQueue

@@ -104,7 +104,7 @@ function syncTeamsZipIfUrlChanged(teamsVqaDir, publicUrl) {
   }
 }
 
-async function isUrlHealthy(url, retries = 2) {
+async function isUrlHealthy(url, retries = 2, delayMs = 700) {
   if (!url) return false;
   const clean = url.replace(/\/$/, '');
   for (let i = 0; i < retries; i++) {
@@ -118,7 +118,7 @@ async function isUrlHealthy(url, retries = 2) {
       }
     } catch {}
     if (i + 1 < retries) {
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, delayMs));
     }
   }
   return false;
@@ -387,30 +387,49 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
       cfChild.unref();
 
       let pollAttempts = 0;
-      const pollTimer = setInterval(() => {
+      const pollTimer = setInterval(async () => {
         pollAttempts++;
         const liveUrl = readCapturedTryCloudflareUrl(logPath);
         if (liveUrl) {
           clearInterval(pollTimer);
+          updateEnvUrlKeys(envPath, liveUrl);
+          const rebuilt = syncTeamsZipIfUrlChanged(teamsVqaDir, liveUrl);
           restarting = false;
           tunnelReadyAt = Date.now();
           consecutiveFailures = 0;
           tunnelState = {
             provider: 'cloudflare-quick',
             url: liveUrl,
-            online: true,
-            lastError: null,
+            online: false,
+            lastError: 'Waiting for Cloudflare DNS propagation...',
             updatedAt: new Date().toISOString()
           };
           console.log(`  ================================================================`);
-          console.log(`  Cloudflare Tunnel Online (Detached Persistent) -> ${liveUrl}`);
-          updateEnvUrlKeys(envPath, liveUrl);
-          const rebuilt = syncTeamsZipIfUrlChanged(teamsVqaDir, liveUrl);
+          console.log(`  Cloudflare Tunnel Active (Detached Persistent) -> ${liveUrl}`);
           if (rebuilt) {
             console.log(`  Updated Teams Package -> US-Foods-IT-Help.zip (re-upload in Teams once)`);
           }
+          console.log(`  [Tunnel] Waiting 20s before first DNS check so router does not cache NXDOMAIN...`);
           console.log(`  ================================================================`);
           startWatchdog();
+
+          // Wait 20s so upstream DNS does not negatively cache NXDOMAIN before Cloudflare finishes publishing
+          const checkDnsReady = async () => {
+            if (tunnelState.url !== liveUrl || !isSavedPidAlive()) return;
+            const ok = await isUrlHealthy(liveUrl, 1);
+            if (ok) {
+              tunnelState = {
+                ...tunnelState,
+                online: true,
+                lastError: null,
+                updatedAt: new Date().toISOString()
+              };
+              console.log(`  [Tunnel] Cloudflare DNS Verified Live (200 OK) -> ${liveUrl}`);
+              return;
+            }
+            setTimeout(checkDnsReady, 15000).unref();
+          };
+          setTimeout(checkDnsReady, 20000).unref();
         } else if (pollAttempts > 75) {
           clearInterval(pollTimer);
           restarting = false;
@@ -468,7 +487,11 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
       lastError: null,
       updatedAt: new Date().toISOString()
     };
+    const rebuilt = syncTeamsZipIfUrlChanged(teamsVqaDir, existingPublicUrl);
     console.log(`  Live Public Tunnel Reused (No URL Change) -> ${existingPublicUrl}`);
+    if (rebuilt) {
+      console.log(`  Synced Teams Package -> US-Foods-IT-Help.zip to ${existingPublicUrl}`);
+    }
     startWatchdog();
     return;
   }

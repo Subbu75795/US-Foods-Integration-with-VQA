@@ -886,6 +886,27 @@ const Index = () => {
     return [...pending].sort((a, b) => a.id - b.id)[0];
   }, [requests, isBusyInLiveSession]);
   const pendingTransfersCount = Array.isArray(requests) ? requests.filter(r => r.status === 'pending').length : 0;
+  const knownPendingIdsRef = useRef<Set<number> | null>(null);
+
+  useEffect(() => {
+    const pendingList = Array.isArray(requests) ? requests.filter(r => r.status === 'pending') : [];
+    const nextIds = new Set(pendingList.map(r => r.id));
+    if (knownPendingIdsRef.current === null) {
+      knownPendingIdsRef.current = nextIds;
+      return;
+    }
+    const newlyArrived = pendingList.filter(r => !knownPendingIdsRef.current!.has(r.id));
+    knownPendingIdsRef.current = nextIds;
+    if (newlyArrived.length > 0) {
+      const latest = newlyArrived[newlyArrived.length - 1];
+      const ticketLabel = latest.ticketId || `INC${String(latest.id).padStart(7, '0')}`;
+      const callerLabel = latest.employeeName || latest.employeeEmail || 'Employee';
+      toast({
+        title: `Incoming Call • ${ticketLabel}${pendingList.length > 1 ? ` (${pendingList.length} in queue)` : ''}`,
+        description: `${callerLabel}: ${latest.subject || latest.issue || 'New IT support request from Teams'}`,
+      });
+    }
+  }, [requests, toast]);
 
   const findLiveRequestForTicket = useCallback((ticket: any) => {
     if (!ticket) return undefined;
@@ -2552,8 +2573,13 @@ const Index = () => {
 
             {/* Middle: Ticket Number & Employee ID ONLY */}
             <div className="flex flex-col justify-center min-w-[200px] pr-2 select-none">
-              <div className="text-white text-[14px] font-bold tracking-tight leading-tight">
-                Ticket Number : <span className="font-mono text-blue-400 font-bold">{ticketNumber}</span>
+              <div className="flex items-center gap-2 text-white text-[14px] font-bold tracking-tight leading-tight">
+                <span>Ticket Number : <span className="font-mono text-blue-400 font-bold">{ticketNumber}</span></span>
+                {pendingTransfersCount > 1 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/25 text-blue-300 border border-blue-400/30">
+                    +{pendingTransfersCount - 1} in queue
+                  </span>
+                )}
               </div>
               <div className="text-slate-300 text-xs font-semibold mt-0.5 leading-tight">
                 Employee id: <span className="text-white font-medium">{empId}</span>
@@ -2587,6 +2613,32 @@ const Index = () => {
           </div>
         );
       })()}
+
+      {!pendingRequest && isBusyInLiveSession && pendingTransfersCount > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '12px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 99998,
+            background: 'rgba(15, 23, 42, 0.94)',
+            border: '1px solid rgba(59, 130, 246, 0.45)',
+            borderRadius: '9999px',
+            padding: '6px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            color: '#e2e8f0'
+          }}
+        >
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="text-xs font-semibold">
+            {pendingTransfersCount} incoming {pendingTransfersCount === 1 ? 'call' : 'calls'} queued on right panel
+          </span>
+        </div>
+      )}
 
       <div className="pt-16" style={{ height: 'calc(100vh - 20px)', width: '100%', overflow: 'hidden' }}>
         <div style={{
