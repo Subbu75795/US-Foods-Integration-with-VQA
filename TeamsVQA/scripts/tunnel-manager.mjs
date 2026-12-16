@@ -210,7 +210,11 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
           }
         };
         dtChild.stdout.on('data', onChunk);
-        dtChild.stderr.on('data', onChunk);
+        dtChild.stderr.on('data', (buf) => {
+          const text = buf.toString('utf8');
+          if (/error:/i.test(text)) console.error(`  [DevTunnel] ${text.trim()}`);
+          onChunk(buf);
+        });
         dtChild.on('exit', (code) => {
           tunnelState = {
             ...tunnelState,
