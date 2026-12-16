@@ -34,7 +34,7 @@ logs/
 *.db-journal
 *.db-wal
 *.db-shm
-data/
+/data/
 TeamsVQA/data/
 
 # Generated Teams packages & local scratch/backups
