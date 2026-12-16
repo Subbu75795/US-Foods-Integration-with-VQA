@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, execSync } from 'node:child_process';
@@ -7,7 +7,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const teamsVqaDir = dirname(__dirname);
 const envPath = join(teamsVqaDir, '.env');
+const envExamplePath = join(teamsVqaDir, '.env.example');
 const packScript = join(__dirname, 'pack-usfoods.mjs');
+
+if (!existsSync(envPath) && existsSync(envExamplePath)) {
+  copyFileSync(envExamplePath, envPath);
+}
 
 function findDevTunnelBinary() {
   try {
@@ -123,14 +128,17 @@ const onData = (buf) => {
       setEnvKey('DEVTUNNEL_ID', tunnelId);
       setEnvKey('PUBLIC_BASE_URL', permanentUrl);
       setEnvKey('AUTO_CLOUDFLARE', 'false');
+      setEnvKey('LOCK_TEAMS_ZIP', 'true');
       execFileSync(process.execPath, [packScript, permanentUrl, '--bump'], { stdio: 'inherit' });
       console.log('');
       console.log('================================================================');
       console.log(`PERMANENT URL LOCKED: ${permanentUrl}`);
       console.log(`DEVTUNNEL_ID SAVED:   ${tunnelId}`);
-      console.log('US-Foods-IT-Help.zip has been rebuilt ONE final time.');
-      console.log('Upload US-Foods-IT-Help.zip in Teams once, then restart with:');
-      console.log('  npm run teams');
+      console.log('US-Foods-IT-Help.zip has been built ONE final time for this PC.');
+      console.log('Tip: Open that URL once in your browser & click Continue (if shown),');
+      console.log('upload US-Foods-IT-Help.zip in Teams once, then anytime you run:');
+      console.log('  node TeamsVQA/server.mjs');
+      console.log('it activates with the EXACT same permanent URL (no re-upload ever).');
       console.log('================================================================');
       process.exit(0);
     }
