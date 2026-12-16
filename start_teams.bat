@@ -23,7 +23,7 @@ if exist "backend copy\venv\Scripts\python.exe" (
     netstat -aon | findstr :5989 | findstr LISTENING >nul 2>&1
     if %ERRORLEVEL% NEQ 0 (
         echo Starting VQA Backend (Audio Streamer / AI Analysis) on http://localhost:5989 ...
-        start "VQA Backend (5989)" /min cmd /c "cd /d "%~dp0backend copy" && call venv\Scripts\activate.bat && python app.py"
+        start "VQA Backend (5989)" /D "%~dp0backend copy" /min cmd /c venv\Scripts\python.exe -u app.py
     )
 )
 
@@ -32,7 +32,7 @@ if exist "audio-streamer-app\node_modules\electron" (
     netstat -aon | findstr :4545 | findstr LISTENING >nul 2>&1
     if %ERRORLEVEL% NEQ 0 (
         echo Starting Wipro Audio Streamer (Electron) on http://localhost:4545 ...
-        start "Wipro Audio Streamer (4545)" cmd /c "cd /d "%~dp0audio-streamer-app" && set ELECTRON_RUN_AS_NODE=&& npm start"
+        start "Wipro Audio Streamer (4545)" /D "%~dp0audio-streamer-app" cmd /c "set ELECTRON_RUN_AS_NODE=&& npm start"
     )
 )
 

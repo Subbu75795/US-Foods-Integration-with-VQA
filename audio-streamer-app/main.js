@@ -15,8 +15,10 @@ if (process.defaultApp) {
 const path = require('path');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const net = require('net');
 
 let pythonBackendProcess = null;
+let vqaBackendProcess = null;
 
 function launchBackend(cmd, args, cwd) {
   const proc = spawn(cmd, args, { cwd, detached: false });
@@ -110,6 +112,52 @@ function startPythonBackend() {
   } catch (error) {
     console.error('[Main] Failed to start Python backend:', error);
   }
+}
+
+function startVqaBackend() {
+  try {
+    if (app.isPackaged) return;
+    const vqaDir = path.join(__dirname, '..', 'backend copy');
+    const vqaScript = path.join(vqaDir, 'app.py');
+    if (!fs.existsSync(vqaScript)) return;
+
+    const sock = net.createConnection({ port: 5989, host: '127.0.0.1' });
+    sock.setTimeout(1000);
+    sock.on('connect', () => {
+      sock.destroy();
+      console.log('[Main] VQA Backend already running on port 5989.');
+    });
+    const launchVqa = () => {
+      if (vqaBackendProcess) return;
+      const venvPy = process.platform === 'win32'
+        ? path.join(vqaDir, 'venv', 'Scripts', 'python.exe')
+        : path.join(vqaDir, 'venv', 'bin', 'python');
+      const pyExe = fs.existsSync(venvPy) ? venvPy : (process.platform === 'win32' ? 'python' : 'python3');
+      console.log('[Main] Auto-starting VQA Backend (5989):', vqaScript);
+      vqaBackendProcess = spawn(pyExe, ['-u', 'app.py'], {
+        cwd: vqaDir,
+        windowsHide: true,
+        stdio: 'ignore'
+      });
+      vqaBackendProcess.on('exit', () => { vqaBackendProcess = null; });
+    };
+    sock.on('error', () => { sock.destroy(); launchVqa(); });
+    sock.on('timeout', () => { sock.destroy(); launchVqa(); });
+  } catch (err) {
+    console.warn('[Main] VQA Backend auto-start warning:', err.message);
+  }
+}
+
+function stopVqaBackend() {
+  if (!vqaBackendProcess) return;
+  try {
+    if (process.platform === 'win32') {
+      require('child_process').execSync(`taskkill /F /T /PID ${vqaBackendProcess.pid}`, { stdio: 'ignore' });
+    } else {
+      vqaBackendProcess.kill('SIGKILL');
+    }
+  } catch {}
+  vqaBackendProcess = null;
 }
 
 function stopPythonBackend() {
@@ -358,6 +406,7 @@ if (!gotTheLock) {
     killOrphanedProcesses(); // Clear any orphaned processes holding our ports
     initMain(); // call once
     startSessionBridge(); // Start session bridge on port 4545
+    startVqaBackend(); // Ensure VQA Backend (port 5989) is running
     startPythonBackend(); // Auto-start the Linguera translation backend
 
     createWindow();
@@ -373,6 +422,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  stopVqaBackend();
   stopPythonBackend();
 });
 
