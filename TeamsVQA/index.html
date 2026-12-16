@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Microsoft Teams — VQA Copilot Assistant</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%235b5fc7' d='M26 12h14a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H26z'/%3E%3Ccircle cx='33' cy='22' r='4' fill='%23fff'/%3E%3Cpath fill='%23464775' d='M8 16h16a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V18a2 2 0 0 1 2-2z'/%3E%3Ccircle cx='16' cy='26' r='5' fill='%23fff'/%3E%3Cpath fill='%23fff' d='M11 38c0-3 2.5-5 5-5s5 2 5 5z'/%3E%3C/svg%3E" />
+
+    <!-- Microsoft Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Segoe UI"', 'Inter', 'system-ui', 'sans-serif'],
+            },
+            colors: {
+              teams: {
+                brand: '#5b5fc7',
+                brandHover: '#4f52b2',
+                brandDark: '#444791',
+                rail: '#2e2e38',
+                railActive: '#444791',
+                header: '#3b3a4a',
+                bg: '#f5f5f7',
+                border: '#e1dfdd',
+                darkBg: '#1f1f1f',
+                darkCard: '#292929',
+                agentBadge: '#107c41',
+              },
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="bg-[#f0f2f5] font-sans text-[#242424] antialiased overflow-hidden select-none">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
