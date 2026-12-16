@@ -305,35 +305,36 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
     watchdogStarted = true;
     setInterval(async () => {
       if (restarting || !tunnelState.url) return;
-      // Allow 60s DNS/edge warmup after launch before counting external probe failures
-      if (Date.now() - tunnelReadyAt < 60000) return;
+      const pidAlive = isSavedPidAlive();
+      if (tunnelState.provider === 'cloudflare-quick') {
+        // Never kill/rotate a running quick tunnel process (that invalidates Teams .zip!).
+        // Only relaunch if the cloudflared process itself exited.
+        if (pidAlive) return;
+        console.warn(`  [Tunnel Watchdog] cloudflared process exited for ${tunnelState.url}. Restarting...`);
+        tunnelState = {
+          ...tunnelState,
+          online: false,
+          lastError: 'cloudflared process exited',
+          updatedAt: new Date().toISOString()
+        };
+        if (autoCloudflare) launchCloudflare();
+        return;
+      }
 
+      if (Date.now() - tunnelReadyAt < 60000) return;
       const ok = await isUrlHealthy(tunnelState.url, 3);
       if (ok) {
         consecutiveFailures = 0;
         if (!tunnelState.online) {
-          tunnelState = {
-            ...tunnelState,
-            online: true,
-            lastError: null,
-            updatedAt: new Date().toISOString()
-          };
+          tunnelState = { ...tunnelState, online: true, lastError: null, updatedAt: new Date().toISOString() };
         }
         return;
       }
 
       consecutiveFailures++;
-      const pidAlive = isSavedPidAlive();
-      console.warn(`  [Tunnel Watchdog] Check ${consecutiveFailures}/4 failed for ${tunnelState.url} (pidAlive=${pidAlive}).`);
-      // Only rotate if process actually died OR 4 consecutive checks (2 mins) failed
       if (!pidAlive || consecutiveFailures >= 4) {
         consecutiveFailures = 0;
-        tunnelState = {
-          ...tunnelState,
-          online: false,
-          lastError: 'Tunnel health check failed',
-          updatedAt: new Date().toISOString()
-        };
+        tunnelState = { ...tunnelState, online: false, lastError: 'Tunnel health check failed', updatedAt: new Date().toISOString() };
         if (autoCloudflare) launchCloudflare();
       }
     }, 30000).unref();
@@ -459,9 +460,9 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
     });
   };
 
-  if (existingPublicUrl && await isUrlHealthy(existingPublicUrl, 2)) {
+  if (existingPublicUrl && ((isSavedPidAlive() && existingPublicUrl.includes('trycloudflare.com')) || await isUrlHealthy(existingPublicUrl, 2))) {
     tunnelState = {
-      provider: cfToken ? 'cloudflare-named' : 'external-cloudflare',
+      provider: cfToken ? 'cloudflare-named' : 'cloudflare-quick',
       url: existingPublicUrl,
       online: true,
       lastError: null,
