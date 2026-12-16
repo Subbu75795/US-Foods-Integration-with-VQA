@@ -261,15 +261,62 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
 
   let restarting = false;
   let watchdogStarted = false;
+  let consecutiveFailures = 0;
+  let tunnelReadyAt = Date.now();
+
+  const isSavedPidAlive = () => {
+    try {
+      if (!existsSync(pidPath)) return false;
+      const pid = Number(readFileSync(pidPath, 'utf8').trim());
+      if (!Number.isInteger(pid) || pid <= 0) return false;
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const stopSavedPid = () => {
+    try {
+      if (!existsSync(pidPath)) return;
+      const pid = Number(readFileSync(pidPath, 'utf8').trim());
+      if (!Number.isInteger(pid) || pid <= 0) return;
+      if (process.platform === 'win32') {
+        execSync(`taskkill /F /T /PID ${pid}`, { stdio: 'ignore' });
+      } else {
+        process.kill(pid, 'SIGKILL');
+      }
+    } catch {}
+  };
 
   const startWatchdog = () => {
     if (watchdogStarted) return;
     watchdogStarted = true;
     setInterval(async () => {
       if (restarting || !tunnelState.url) return;
-      const ok = await isUrlHealthy(tunnelState.url, 2);
-      if (!ok) {
-        console.warn(`  [Tunnel Watchdog] Tunnel ${tunnelState.url} unreachable. Restarting cloudflared...`);
+      // Allow 60s DNS/edge warmup after launch before counting external probe failures
+      if (Date.now() - tunnelReadyAt < 60000) return;
+
+      const ok = await isUrlHealthy(tunnelState.url, 3);
+      if (ok) {
+        consecutiveFailures = 0;
+        if (!tunnelState.online) {
+          tunnelState = {
+            ...tunnelState,
+            online: true,
+            lastError: null,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return;
+      }
+
+      consecutiveFailures++;
+      const pidAlive = isSavedPidAlive();
+      console.warn(`  [Tunnel Watchdog] Check ${consecutiveFailures}/4 failed for ${tunnelState.url} (pidAlive=${pidAlive}).`);
+      // Only rotate if process actually died OR 4 consecutive checks (2 mins) failed
+      if (!pidAlive || consecutiveFailures >= 4) {
+        consecutiveFailures = 0;
         tunnelState = {
           ...tunnelState,
           online: false,
@@ -277,13 +324,6 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
           updatedAt: new Date().toISOString()
         };
         if (autoCloudflare) launchCloudflare();
-      } else if (!tunnelState.online) {
-        tunnelState = {
-          ...tunnelState,
-          online: true,
-          lastError: null,
-          updatedAt: new Date().toISOString()
-        };
       }
     }, 30000).unref();
   };
@@ -291,6 +331,7 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
   const launchCloudflare = () => {
     if (restarting) return;
     restarting = true;
+    stopSavedPid();
     const cfBin = findCloudflaredBinary(teamsVqaDir);
     const args = cfToken
       ? ['tunnel', '--no-autoupdate', '--protocol', 'http2', 'run', '--token', cfToken]
@@ -340,6 +381,8 @@ export async function startManagedTunnel({ port, teamsVqaDir }) {
         if (liveUrl) {
           clearInterval(pollTimer);
           restarting = false;
+          tunnelReadyAt = Date.now();
+          consecutiveFailures = 0;
           tunnelState = {
             provider: 'cloudflare-quick',
             url: liveUrl,
