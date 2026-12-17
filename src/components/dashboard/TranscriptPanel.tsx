@@ -1448,6 +1448,16 @@ const TranscriptPanel = forwardRef<TranscriptPanelRef, TranscriptPanelProps>(
                                 Teams 1:1 Active ({(teamsGraphEmail || '').split('@')[0]})
                               </span>
                             )}
+                            {selectedTicket.category === 'Live Transfer' && !teamsGraphConnected && onConnectTeamsGraph && (
+                              <button
+                                type="button"
+                                onClick={onConnectTeamsGraph}
+                                className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 cursor-pointer transition-colors"
+                                title="Connect Microsoft Teams 1:1 Chat Bridge"
+                              >
+                                Connect Teams 1:1
+                              </button>
+                            )}
                           </div>
                         </div>
                         {selectedTicket.category === 'Live Transfer' && (

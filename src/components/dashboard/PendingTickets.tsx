@@ -640,7 +640,9 @@ const PendingTickets: React.FC<PendingTicketsProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const rawId = parseInt(ticket.number.replace('INC', ''), 10);
-                                  const transferId = rawId >= 10000 ? rawId - 10000 : rawId;
+                                  const transferId = typeof (ticket as any).id === 'number'
+                                    ? (ticket as any).id
+                                    : (rawId >= 10000 ? rawId - 10000 : rawId);
                                   if (onAcceptTransfer) onAcceptTransfer(transferId);
                                   handleSelectTicket(ticket);
                                 }}
@@ -652,7 +654,9 @@ const PendingTickets: React.FC<PendingTicketsProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const rawId = parseInt(ticket.number.replace('INC', ''), 10);
-                                  const transferId = rawId >= 10000 ? rawId - 10000 : rawId;
+                                  const transferId = typeof (ticket as any).id === 'number'
+                                    ? (ticket as any).id
+                                    : (rawId >= 10000 ? rawId - 10000 : rawId);
                                   if (onRejectTransfer) onRejectTransfer(transferId);
                                 }}
                                 className="flex-1 bg-transparent hover:bg-red-500/10 text-red-400 border border-red-500 py-1.5 rounded text-xs font-bold transition-colors"

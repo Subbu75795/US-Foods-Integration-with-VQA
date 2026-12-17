@@ -2711,8 +2711,7 @@ const Index = () => {
                 transcriptEmotions={
                   selectedTicket?.category === 'Live Transfer'
                     ? (() => {
-                      const parsedId = parseInt(selectedTicket?.number?.replace('INC', '') || '0', 10);
-                      const currentLiveRequest = requests.find(r => r.id === (parsedId >= 10000 ? parsedId - 10000 : parsedId));
+                      const currentLiveRequest = findLiveRequestForTicket(selectedTicket);
                       return ((currentLiveRequest?.messages?.filter(m => m.role === 'agent')?.length || 0) > 0 || chatEmotions.agent.length > 0
                         ? [
                           ...(currentLiveRequest?.messages?.filter(m => m.role === 'agent').map(m => {
@@ -2763,8 +2762,7 @@ const Index = () => {
                 employeeTranscriptEmotions={
                   selectedTicket?.category === 'Live Transfer'
                     ? (() => {
-                      const parsedId = parseInt(selectedTicket?.number?.replace('INC', '') || '0', 10);
-                      const currentLiveRequest = requests.find(r => r.id === (parsedId >= 10000 ? parsedId - 10000 : parsedId));
+                      const currentLiveRequest = findLiveRequestForTicket(selectedTicket);
                       return ((currentLiveRequest?.messages?.filter(m => m.role === 'employee')?.length || 0) > 0 || chatEmotions.employee.length > 0
                         ? [
                           ...(currentLiveRequest?.messages?.filter(m => m.role === 'employee').map(m => {

@@ -416,7 +416,7 @@ const RightColumn: React.FC<RightColumnProps & RightColumnExtraProps> = ({
       )}
 
       {/* Either Live Queue or Conversation Panel */}
-      {dashboardMode !== 'CQA' && pendingQueueCount > 0 && activeView === 'conversation' && (
+      {pendingQueueCount > 0 && activeView === 'conversation' && (
         <button
           type="button"
           onClick={() => setActiveView('queue')}
@@ -439,7 +439,30 @@ const RightColumn: React.FC<RightColumnProps & RightColumnExtraProps> = ({
           <span>View Queue →</span>
         </button>
       )}
-      {dashboardMode !== 'CQA' && activeView === 'queue' ? (
+      {activeView === 'queue' && isAcceptedLiveCall && (
+        <button
+          type="button"
+          onClick={() => setActiveView('conversation')}
+          style={{
+            background: 'rgba(16,185,129,0.14)',
+            border: '1px solid rgba(16,185,129,0.35)',
+            borderRadius: '8px',
+            padding: '6px 12px',
+            color: '#6ee7b7',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexShrink: 0,
+          }}
+        >
+          <span>← Back to Active Conversation</span>
+          <span>{selectedTicket?.number || 'Chat'}</span>
+        </button>
+      )}
+      {activeView === 'queue' ? (
         <div style={{ flex: 1, overflow: 'hidden', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <LiveCallQueue
             queue={transferRequests || []}
