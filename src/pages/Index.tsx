@@ -15,6 +15,7 @@ import FloatingFooter from '@/components/common/FloatingFooter';
 import KnowledgeBaseModal from '@/components/dashboard/KnowledgeBaseModal';
 import ChatQualityAnalysisModal from '@/components/dashboard/ChatQualityAnalysisModal';
 import { useTransferRequests, CqaMessage } from '@/hooks/useTransferRequests';
+import { useTeamsGraphAuth } from '@/hooks/useTeamsGraphAuth';
 const NexthinkDashboard = React.lazy(() => import('./NexthinkDashboard'));
 const GenesysDialer = React.lazy(() => import('@/components/dashboard/GenesysDialer'));
 import { io, Socket } from "socket.io-client";
@@ -780,87 +781,24 @@ const Index = () => {
   const [showCqaAuditModal, setShowCqaAuditModal] = useState(false);
   const [selectedAuditRequestId, setSelectedAuditRequestId] = useState<number | null>(null);
   const [cqaAuditCount, setCqaAuditCount] = useState(0);
-  const [teamsGraphStatus, setTeamsGraphStatus] = useState<{ authenticated: boolean; agentEmail: string | null }>({ authenticated: false, agentEmail: null });
-  const teamsGraphStatusLoadedRef = useRef(false);
-  const lastTeamsOAuthAttemptRef = useRef(0);
   const activeSnFieldsRef = useRef<Record<string, string>>({});
-
-  const refreshTeamsGraphStatus = useCallback(async () => {
-    try {
-      const res = await fetch(`${activeCqaServer}/api/auth/status`);
-      if (res.ok) {
-        const st = await res.json();
-        teamsGraphStatusLoadedRef.current = true;
-        setTeamsGraphStatus({
-          authenticated: Boolean(st?.authenticated),
-          agentEmail: st?.agentEmail || null,
-        });
-      }
-    } catch {}
-  }, [activeCqaServer]);
-
-  // Automatically forward delegated Graph Chat token if Kodee's VQA SSO account can acquire it silently
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const stRes = await fetch(`${activeCqaServer}/api/auth/status`);
-        const st = stRes.ok ? await stRes.json() : null;
-        if (st?.authenticated || cancelled) return;
-        const account = msalInstance.getActiveAccount() || msalInstance.getAllAccounts()[0];
-        if (!account) return;
-        const tokenResp = await msalInstance.acquireTokenSilent({
-          account,
-          scopes: ['User.Read', 'User.ReadBasic.All', 'Chat.Create', 'ChatMessage.Send', 'Chat.Read'],
-        });
-        if (tokenResp?.accessToken && !cancelled) {
-          const pushRes = await fetch(`${activeCqaServer}/api/auth/token`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accessToken: tokenResp.accessToken }),
-          });
-          if (pushRes.ok) refreshTeamsGraphStatus();
-        }
-      } catch {}
-    })();
-    return () => { cancelled = true; };
-  }, [activeCqaServer, refreshTeamsGraphStatus]);
-
-  useEffect(() => {
-    refreshTeamsGraphStatus();
-    const timer = setInterval(refreshTeamsGraphStatus, 10000);
-    const onMsg = (ev: MessageEvent) => {
-      if (ev?.data?.type === 'teams-graph-connected') {
-        refreshTeamsGraphStatus();
-        toast({
-          title: 'Teams 1:1 Chat Sync Connected',
-          description: `Live 2-way Teams Chat active via ${ev.data.email || 'Microsoft Graph'}`,
-        });
-      }
-    };
-    window.addEventListener('message', onMsg);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('message', onMsg);
-    };
-  }, [refreshTeamsGraphStatus, toast]);
-
-  const handleConnectTeamsGraph = useCallback(() => {
-    const activeEmail = userEmail || msalInstance.getActiveAccount()?.username || '';
-    const hintParam = /kodee/i.test(activeEmail) ? `?login_hint=${encodeURIComponent(activeEmail)}` : '';
-    const cqaOAuthBase = (activeCqaServer || 'http://localhost:3002').replace('127.0.0.1', 'localhost');
-    window.open(`${cqaOAuthBase}/api/auth/login${hintParam}`, 'teamsGraphOAuth', 'width=540,height=660');
-  }, [userEmail, activeCqaServer]);
-
-  const ensureTeamsGraphOnAction = useCallback(() => {
-    if (!teamsGraphStatusLoadedRef.current || teamsGraphStatus.authenticated) return;
-    const activeEmail = userEmail || msalInstance.getActiveAccount()?.username || '';
-    // Only auto-open Microsoft OAuth popup for approved Kodee account; never block other users with admin consent prompt
-    if (!/kodee/i.test(activeEmail)) return;
-    if (Date.now() - lastTeamsOAuthAttemptRef.current < 20000) return;
-    lastTeamsOAuthAttemptRef.current = Date.now();
-    handleConnectTeamsGraph();
-  }, [teamsGraphStatus.authenticated, userEmail, handleConnectTeamsGraph]);
+  const hasActiveTeamsSession = Boolean(
+    (Array.isArray(requests) && requests.some(r => r.status === 'accepted')) ||
+    selectedTicket?.category === 'Live Transfer'
+  );
+  const {
+    teamsGraphStatus,
+    refreshBanner: teamsRefreshBanner,
+    ensureTeamsGraphOnAccept,
+    handleConnectTeamsGraph,
+    confirmAndRefreshToken,
+    dismissRefreshBanner,
+  } = useTeamsGraphAuth({
+    activeCqaServer,
+    agentEmail: userEmail,
+    hasActiveSession: hasActiveTeamsSession,
+    onNotify: toast,
+  });
 
   const refreshCqaAuditCount = useCallback(async () => {
     try {
@@ -2513,6 +2451,52 @@ const Index = () => {
         onDashboardModeChange={setDashboardMode}
       />
 
+      {/* --- Teams 1:1 Token Refresh Confirmation Banner (Silent-first fallback, 30s auto-accept) --- */}
+      {teamsRefreshBanner?.visible && (
+        <div
+          role="alert"
+          className="fixed top-[68px] right-5 z-[99990] max-w-md rounded-xl border border-amber-400/40 bg-slate-900/95 px-4 py-3 text-slate-100 shadow-2xl backdrop-blur-md"
+        >
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+                Teams 1:1 Session Token Refresh
+              </div>
+              {!teamsRefreshBanner.autoAcceptedWaitingClick && !teamsRefreshBanner.isRefreshing && (
+                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200 border border-amber-400/30">
+                  Auto-confirm in {teamsRefreshBanner.secondsLeft}s
+                </span>
+              )}
+            </div>
+            <p className="text-xs leading-relaxed text-slate-200">
+              {teamsRefreshBanner.message}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={dismissRefreshBanner}
+                disabled={teamsRefreshBanner.isRefreshing}
+                className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmAndRefreshToken(false)}
+                disabled={teamsRefreshBanner.isRefreshing}
+                className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+              >
+                {teamsRefreshBanner.isRefreshing
+                  ? 'Refreshing...'
+                  : teamsRefreshBanner.autoAcceptedWaitingClick
+                    ? 'Complete Refresh'
+                    : 'Confirm & Refresh'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* --- Incoming Call / Live Transfer Capsule (Image 3 Layout) --- */}
       {pendingRequest && (() => {
         const isTeams = pendingRequest.channel === 'Microsoft Teams' || (pendingRequest.employeeEmail && pendingRequest.employeeEmail.toLowerCase().includes('sa20608882'));
@@ -2523,7 +2507,7 @@ const Index = () => {
           (isTeams ? 'SA20608882' : 'EMP10042');
 
         const handleAccept = async () => {
-          ensureTeamsGraphOnAction();
+          await ensureTeamsGraphOnAccept();
           await acceptRequest(pendingRequest.id);
           const empName = getCleanEmployeeName(pendingRequest.employeeName, pendingRequest.employeeEmail, employeeData.name || 'sai m');
           const empEmail = getCleanEmployeeEmail(pendingRequest.employeeEmail, pendingRequest.employeeName, employeeData.email || 'sai.m@LWPCOE.com');
@@ -2680,7 +2664,7 @@ const Index = () => {
                   onRefreshTickets={() => fetchTicketsForEmployee(employeeData.email)} // Refresh callback
                   onOpenDialer={() => setShowDialer(true)}
                   onAcceptTransfer={async (id: number) => {
-                    ensureTeamsGraphOnAction();
+                    await ensureTeamsGraphOnAccept();
                     await acceptRequest(id);
                     const req = requests.find(r => r.id === id);
                     if (req) {
@@ -2898,8 +2882,9 @@ const Index = () => {
                 onSendMessage={(text) => {
                   const currentLiveRequest = findLiveRequestForTicket(selectedTicket);
                   if (currentLiveRequest && selectedTicket?.category === 'Live Transfer') {
-                    ensureTeamsGraphOnAction();
-                    sendMessage(currentLiveRequest.id, text, 'agent');
+                    void ensureTeamsGraphOnAccept().finally(() => {
+                      sendMessage(currentLiveRequest.id, text, 'agent');
+                    });
                   }
                   handleChatActivity({ id: Date.now(), role: 'agent', content: text, createdAt: new Date().toISOString() });
                 }}
@@ -2938,7 +2923,7 @@ const Index = () => {
                 dashboardMode={dashboardMode}
                 transferRequests={requests}
                 onAcceptTransferRequest={async (req) => {
-                  ensureTeamsGraphOnAction();
+                  await ensureTeamsGraphOnAccept();
                   await acceptRequest(req.id);
                   const isTeams = req.channel === 'Microsoft Teams' || (req.employeeEmail && req.employeeEmail.toLowerCase().includes('sa20608882'));
                   const empName = getCleanEmployeeName(req.employeeName, req.employeeEmail, isTeams ? 'sai m' : 'sai m');

@@ -9,13 +9,17 @@
 # 1. ARCHITECTURE & SERVICE COMPONENTS
 # ------------------------------------------------------------------------------
 # - VQA / CQA Frontend (src/, port 5173):
-#     React 18 + Vite 5 + MSAL SPA (/frontend_vqa_live/)
+#     React 18 + Vite 5 + MSAL SPA (/frontend_vqa_live/), including
+#     src/hooks/useTeamsGraphAuth.ts (Teams 1:1 auth status sync, silent-first
+#     5-min pre-expiry token refresh, and 30s auto-accept fallback banner).
 # - Teams US Foods Bridge (TeamsVQA/server.mjs, port 3002 or cloud PORT):
 #     ACT FAST IT HELP channel UI, FCFS queue routing (single + multi-call queue),
-#     ServiceNow sync, Microsoft Graph 1:1 Teams Chat bridge, CQA corporate slash
-#     shortcuts (/gm, /ga, /ge, /greet, /wait, /resolved), Post-Chat Quality
-#     Analysis (.xlsx), SQLite storage (TeamsVQA/data/teams-vqa.sqlite), cloud
-#     deploy support (render.yaml), and locked permanent Teams .zip packaging.
+#     ServiceNow sync, Microsoft Graph 1:1 Teams Chat bridge (retry/backoff,
+#     proactive refresh_token renewal, edit/deletion sync, and session-safe
+#     token rotation), CQA corporate slash shortcuts (/gm, /ga, /ge, /greet,
+#     /wait, /resolved), Post-Chat Quality Analysis (.xlsx), SQLite storage
+#     (TeamsVQA/data/teams-vqa.sqlite), cloud deploy support (render.yaml),
+#     and locked permanent Teams .zip packaging.
 # - VQA Python AI & Audio Backend (backend copy/app.py, port 5989):
 #     Flask 3.1 + Socket.IO 5.6 server, Azure Speech / Soniox STT, PyTorch CPU,
 #     Silero VAD, SamLowe/roberta-base-go_emotions, spaCy en_core_web_lg, PII
@@ -95,13 +99,14 @@
 #    - App 1 (VQA Frontend MSAL SPA): `9297e893-98da-423c-8c1f-24c626c6c47a`
 #      (configured redirect URI: http(s)://<vqa-host>/frontend_vqa_live/)
 #    - App 2 (Teams 1:1 Graph Bridge): `GRAPH_CLIENT_ID` + `GRAPH_CLIENT_SECRET`
-#      (Web redirect URI: http://localhost:3002/api/auth/callback or prod HTTPS)
-#    - Mandatory Global Admin Consent for Delegated Graph Permissions:
+#      (Web redirect URI: http://localhost:3002/api/auth/callback or prod HTTPS;
+#      1-time agent OAuth via /api/auth/login stores access_token + refresh_token)
+#    - Mandatory Delegated Graph Permissions:
 #        * User.Read
 #        * User.ReadBasic.All
 #        * Chat.Create
 #        * ChatMessage.Send
-#        * Chat.Read
+#        * Chat.Read (or Chat.ReadWrite)
 #        * offline_access
 #
 # 3) Speech-to-Text Cloud Subscription (Choose Azure Speech OR Soniox):

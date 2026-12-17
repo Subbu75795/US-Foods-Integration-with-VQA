@@ -122,6 +122,8 @@ db.exec(`
     graph_message_id TEXT PRIMARY KEY,
     request_id INTEGER NOT NULL,
     direction TEXT NOT NULL CHECK(direction IN ('outbound','inbound')),
+    cqa_message_id INTEGER,
+    last_modified_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS cqa_telemetry (
@@ -159,7 +161,9 @@ for (const statement of [
   "ALTER TABLE cqa_requests ADD COLUMN sn_sys_id TEXT",
   "ALTER TABLE channel_posts ADD COLUMN aad_object_id TEXT",
   "ALTER TABLE messages ADD COLUMN sender_name TEXT DEFAULT 'sai m'",
-  "ALTER TABLE messages ADD COLUMN channel TEXT DEFAULT 'Microsoft Teams'"
+  "ALTER TABLE messages ADD COLUMN channel TEXT DEFAULT 'Microsoft Teams'",
+  "ALTER TABLE graph_synced_messages ADD COLUMN cqa_message_id INTEGER",
+  "ALTER TABLE graph_synced_messages ADD COLUMN last_modified_at TEXT"
 ]) { try { db.exec(statement); } catch { /* column exists */ } }
 
 // Seed default initial session if none exists
@@ -1136,21 +1140,83 @@ async function bindActiveRequestsToGraph() {
   }
 }
 
-async function getValidGraphAccessToken() {
+const GRAPH_RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const GRAPH_EXPIRY_SAFETY_MS = 15000;
+const GRAPH_REFRESH_LEAD_MS = 5 * 60 * 1000;
+const graphAuthState = {
+  needsReauth: false,
+  lastError: null,
+  last401At: null,
+};
+
+function clearGraphAuthError() {
+  graphAuthState.needsReauth = false;
+  graphAuthState.lastError = null;
+  graphAuthState.last401At = null;
+}
+
+function markGraphAuthExpired(reason = 'Microsoft Graph access token expired or was rejected.') {
+  graphAuthState.needsReauth = true;
+  graphAuthState.lastError = reason;
+  graphAuthState.last401At = Date.now();
+}
+
+function getGraphRetryDelayMs(res, attempt) {
+  const retryAfter = Number(res?.headers?.get?.('retry-after'));
+  const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : (2 ** attempt);
+  return Math.min(Math.max(seconds, 1), 30) * 1000;
+}
+
+async function graphFetch(url, options = {}, accessToken, maxRetries = 3) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (GRAPH_RETRYABLE_STATUSES.has(res.status) && attempt < maxRetries) {
+      const delayMs = getGraphRetryDelayMs(res, attempt);
+      console.warn(`[Graph] ${options.method || 'GET'} ${url} -> ${res.status}, retrying in ${(delayMs / 1000).toFixed(1)}s`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      continue;
+    }
+    return res;
+  }
+  throw new Error('Unreachable graphFetch retry loop');
+}
+
+async function getValidGraphAccessToken(forceRefresh = false) {
   const row = db.prepare('SELECT * FROM graph_oauth_tokens WHERE id = 1').get();
   if (!row || !row.access_token) return null;
 
-  if (Date.now() < Number(row.expires_at) - 120000) {
-    return {
-      accessToken: row.access_token,
-      agentUserId: row.agent_user_id,
-      agentEmail: row.agent_email,
-      agentName: row.agent_name
-    };
+  const expiresAtMs = Number(row.expires_at || 0);
+  const hasRefreshToken = Boolean(row.refresh_token);
+
+  if (!forceRefresh) {
+    // In OAuth mode (with refresh_token), proactively refresh 5 minutes before expiry.
+    // In agent token mode (no refresh_token), keep using the token until 15s before expiry while VQA refreshes it.
+    const marginMs = hasRefreshToken ? GRAPH_REFRESH_LEAD_MS : GRAPH_EXPIRY_SAFETY_MS;
+    if (!expiresAtMs || Date.now() < expiresAtMs - marginMs) {
+      return {
+        accessToken: row.access_token,
+        agentUserId: row.agent_user_id,
+        agentEmail: row.agent_email,
+        agentName: row.agent_name,
+        hasRefreshToken,
+        expiresAt: expiresAtMs,
+      };
+    }
   }
 
   const { clientId, clientSecret, tenantId } = getGraphAuthConfig();
-  if (!row.refresh_token || !clientId || !clientSecret) return null;
+  if (!row.refresh_token || !clientId || !clientSecret) {
+    if (expiresAtMs && Date.now() >= expiresAtMs - GRAPH_EXPIRY_SAFETY_MS) {
+      markGraphAuthExpired('Agent Graph token expired. Confirm refresh in VQA to continue Teams 1:1 sync.');
+    }
+    return null;
+  }
 
   try {
     const tokenUrl = `https://login.microsoftonline.com/${encodeURIComponent(row.tenant_id || tenantId)}/oauth2/v2.0/token`;
@@ -1167,7 +1233,9 @@ async function getValidGraphAccessToken() {
       body: body.toString()
     });
     if (!res.ok) {
-      console.error('[Graph OAuth] Token refresh failed:', res.status, await res.text().catch(() => ''));
+      const errBody = await res.text().catch(() => '');
+      console.error('[Graph OAuth] Token refresh failed:', res.status, errBody);
+      markGraphAuthExpired(`Token refresh failed (${res.status}). Re-authentication needed.`);
       return null;
     }
     const data = await res.json();
@@ -1177,12 +1245,15 @@ async function getValidGraphAccessToken() {
       SET access_token = ?, refresh_token = COALESCE(?, refresh_token), expires_at = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = 1
     `).run(data.access_token, data.refresh_token || null, expiresAt);
+    clearGraphAuthError();
 
     return {
       accessToken: data.access_token,
       agentUserId: row.agent_user_id,
       agentEmail: row.agent_email,
-      agentName: row.agent_name
+      agentName: row.agent_name,
+      hasRefreshToken: true,
+      expiresAt,
     };
   } catch (err) {
     console.error('[Graph OAuth] Refresh exception:', err.message);
@@ -1190,24 +1261,41 @@ async function getValidGraphAccessToken() {
   }
 }
 
+async function graphRequestWithAutoRefresh(url, options = {}, initialAuth = null) {
+  let auth = initialAuth || await getValidGraphAccessToken();
+  if (!auth) return { res: null, auth: null };
+
+  let res = await graphFetch(url, options, auth.accessToken);
+  if (res.status === 401) {
+    if (auth.hasRefreshToken) {
+      const refreshed = await getValidGraphAccessToken(true);
+      if (refreshed) {
+        auth = refreshed;
+        res = await graphFetch(url, options, auth.accessToken);
+      }
+    }
+    if (res.status === 401) {
+      markGraphAuthExpired('Microsoft Graph rejected the access token (401). Refresh needed.');
+    }
+  } else if (res.ok && graphAuthState.needsReauth) {
+    clearGraphAuthError();
+  }
+  return { res, auth };
+}
+
 async function resolveGraphTargetUser(accessToken, employeeEmail, aadObjectId) {
   if (aadObjectId) {
-    const byIdRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(aadObjectId)}?$select=id,displayName,userPrincipalName,mail`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const byIdRes = await graphFetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(aadObjectId)}?$select=id,displayName,userPrincipalName,mail`, {}, accessToken);
     if (byIdRes.ok) return byIdRes.json();
   }
   if (employeeEmail) {
     const cleanEmail = String(employeeEmail).trim();
-    const directRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(cleanEmail)}?$select=id,displayName,userPrincipalName,mail`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const directRes = await graphFetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(cleanEmail)}?$select=id,displayName,userPrincipalName,mail`, {}, accessToken);
     if (directRes.ok) return directRes.json();
 
-    const filter = encodeURIComponent(`mail eq '${cleanEmail}' or userPrincipalName eq '${cleanEmail}'`);
-    const searchRes = await fetch(`https://graph.microsoft.com/v1.0/users?$filter=${filter}&$select=id,displayName,userPrincipalName,mail&$top=1`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const escaped = cleanEmail.replace(/'/g, "''");
+    const filter = encodeURIComponent(`mail eq '${escaped}' or userPrincipalName eq '${escaped}'`);
+    const searchRes = await graphFetch(`https://graph.microsoft.com/v1.0/users?$filter=${filter}&$select=id,displayName,userPrincipalName,mail&$top=1`, {}, accessToken);
     if (searchRes.ok) {
       const data = await searchRes.json();
       if (Array.isArray(data.value) && data.value.length > 0) return data.value[0];
@@ -1218,14 +1306,12 @@ async function resolveGraphTargetUser(accessToken, employeeEmail, aadObjectId) {
 
 async function snapshotExistingChatMessages(accessToken, chatId, requestId) {
   try {
-    const res = await fetch(`https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chatId)}/messages?$top=20`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const res = await graphFetch(`https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chatId)}/messages?$top=20`, {}, accessToken);
     if (!res.ok) return;
     const data = await res.json();
-    const stmt = db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction) VALUES (?, ?, ?)');
+    const stmt = db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction, last_modified_at) VALUES (?, ?, ?, ?)');
     for (const m of (data.value || [])) {
-      if (m.id) stmt.run(m.id, requestId, 'outbound');
+      if (m.id) stmt.run(m.id, requestId, 'outbound', m.lastModifiedDateTime || m.createdDateTime || '');
     }
   } catch {}
 }
@@ -1254,11 +1340,13 @@ async function ensureGraphOneOnOneChat(requestRow) {
   let chatId = null;
 
   if (targetUserId === auth.agentUserId) {
-    // Self-chat case (e.g. sai m (You) when agent account is also sai m): locate user's 1:1 self-chat or notes thread
-    const chatsRes = await fetch(`https://graph.microsoft.com/v1.0/me/chats?$filter=chatType eq 'oneOnOne'&$expand=members&$top=50`, {
-      headers: { Authorization: `Bearer ${auth.accessToken}` }
-    });
-    if (chatsRes.ok) {
+    // Self-chat case (e.g. when agent account matches employee account): locate user's 1:1 self-chat or notes thread
+    const { res: chatsRes } = await graphRequestWithAutoRefresh(
+      `https://graph.microsoft.com/v1.0/me/chats?$filter=chatType eq 'oneOnOne'&$expand=members&$top=50`,
+      {},
+      auth
+    );
+    if (chatsRes && chatsRes.ok) {
       const chatsData = await chatsRes.json();
       const selfChat = (chatsData.value || []).find(c => {
         if (c.id === '48:notes') return true;
@@ -1271,36 +1359,37 @@ async function ensureGraphOneOnOneChat(requestRow) {
       if (selfChat) {
         chatId = selfChat.id;
       } else {
-        console.warn('[Graph 1:1] Self-chat not found in /me/chats. Tip: send 1 message once in Teams "sai m (You)" or sign in with a separate agent account.');
+        console.warn('[Graph 1:1] Self-chat not found in /me/chats. Tip: send 1 message once in Teams self-chat or sign in with a separate agent account.');
       }
     }
   } else {
-    const createRes = await fetch('https://graph.microsoft.com/v1.0/chats', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${auth.accessToken}`,
-        'Content-Type': 'application/json'
+    const { res: createRes } = await graphRequestWithAutoRefresh(
+      'https://graph.microsoft.com/v1.0/chats',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chatType: 'oneOnOne',
+          members: [
+            {
+              '@odata.type': '#microsoft.graph.aadUserConversationMember',
+              roles: ['owner'],
+              'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${auth.agentUserId}')`
+            },
+            {
+              '@odata.type': '#microsoft.graph.aadUserConversationMember',
+              roles: ['owner'],
+              'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${targetUserId}')`
+            }
+          ]
+        })
       },
-      body: JSON.stringify({
-        chatType: 'oneOnOne',
-        members: [
-          {
-            '@odata.type': '#microsoft.graph.aadUserConversationMember',
-            roles: ['owner'],
-            'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${auth.agentUserId}')`
-          },
-          {
-            '@odata.type': '#microsoft.graph.aadUserConversationMember',
-            roles: ['owner'],
-            'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${targetUserId}')`
-          }
-        ]
-      })
-    });
-    if (createRes.ok) {
+      auth
+    );
+    if (createRes && createRes.ok) {
       const chatData = await createRes.json();
       chatId = chatData.id;
-    } else {
+    } else if (createRes) {
       console.error('[Graph 1:1] Failed to create/open 1:1 chat:', createRes.status, await createRes.text().catch(() => ''));
     }
   }
@@ -1316,31 +1405,35 @@ async function ensureGraphOneOnOneChat(requestRow) {
 
 async function sendGraphOneOnOneMessage(requestRow, htmlContent) {
   const ctx = await ensureGraphOneOnOneChat(requestRow);
-  if (!ctx || !ctx.chatId) return { sent: false, reason: 'graph_not_ready' };
+  if (!ctx || !ctx.chatId) return { sent: false, reason: graphAuthState.needsReauth ? 'token_expired' : 'graph_not_ready' };
 
   try {
-    const res = await fetch(`https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(ctx.chatId)}/messages`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${ctx.auth.accessToken}`,
-        'Content-Type': 'application/json'
+    const { res } = await graphRequestWithAutoRefresh(
+      `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(ctx.chatId)}/messages`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          body: {
+            contentType: 'html',
+            content: htmlContent
+          }
+        })
       },
-      body: JSON.stringify({
-        body: {
-          contentType: 'html',
-          content: htmlContent
-        }
-      })
-    });
+      ctx.auth
+    );
+    if (!res) {
+      return { sent: false, reason: 'token_expired' };
+    }
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       console.error(`[Graph 1:1] Send message failed (${res.status}):`, errText);
-      return { sent: false, reason: `http_${res.status}` };
+      return { sent: false, reason: res.status === 401 ? 'token_expired' : `http_${res.status}` };
     }
     const msgData = await res.json();
     if (msgData.id) {
-      db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction) VALUES (?, ?, ?)')
-        .run(msgData.id, requestRow.id, 'outbound');
+      db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction, last_modified_at) VALUES (?, ?, ?, ?)')
+        .run(msgData.id, requestRow.id, 'outbound', msgData.lastModifiedDateTime || msgData.createdDateTime || '');
     }
     console.log(`[Graph 1:1] Delivered Teams Chat message to ${requestRow.employee_email} (chat=${ctx.chatId})`);
     return { sent: true, messageId: msgData.id, chatId: ctx.chatId };
@@ -1375,22 +1468,48 @@ async function pollActiveGraphChats() {
 
     for (const reqRow of activeReqs) {
       try {
-        const res = await fetch(`https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(reqRow.graph_chat_id)}/messages?$top=20`, {
-          headers: { Authorization: `Bearer ${auth.accessToken}` }
-        });
-        if (!res.ok) continue;
+        const { res } = await graphRequestWithAutoRefresh(
+          `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(reqRow.graph_chat_id)}/messages?$top=20`,
+          {},
+          auth
+        );
+        if (!res || !res.ok) continue;
         const data = await res.json();
         const msgs = Array.isArray(data.value) ? [...data.value].reverse() : [];
         const reqCreatedMs = reqRow.created_at ? new Date(reqRow.created_at.includes('T') ? reqRow.created_at : reqRow.created_at.replace(' ', 'T') + 'Z').getTime() : 0;
 
         for (const m of msgs) {
-          if (!m.id || m.messageType !== 'message' || m.deletedDateTime) continue;
-          const alreadySynced = db.prepare('SELECT 1 FROM graph_synced_messages WHERE graph_message_id = ?').get(m.id);
-          if (alreadySynced) continue;
+          if (!m.id || m.messageType !== 'message') continue;
+          const lastModified = m.lastModifiedDateTime || m.createdDateTime || '';
+          const alreadySynced = db.prepare('SELECT direction, cqa_message_id, last_modified_at FROM graph_synced_messages WHERE graph_message_id = ?').get(m.id);
+
+          if (alreadySynced) {
+            if (alreadySynced.direction === 'inbound' && alreadySynced.cqa_message_id) {
+              if (m.deletedDateTime) {
+                const deletedMarker = `DELETED_${m.deletedDateTime}`;
+                if (alreadySynced.last_modified_at !== deletedMarker) {
+                  db.prepare('UPDATE cqa_messages SET content = ? WHERE id = ?').run('[Message deleted in Teams]', alreadySynced.cqa_message_id);
+                  db.prepare('UPDATE graph_synced_messages SET last_modified_at = ? WHERE graph_message_id = ?').run(deletedMarker, m.id);
+                  db.prepare('UPDATE cqa_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(reqRow.id);
+                }
+              } else if (lastModified && alreadySynced.last_modified_at && lastModified > alreadySynced.last_modified_at) {
+                const editedText = stripHtmlToText(m.body?.content || '', m.attachments || []);
+                if (editedText) {
+                  db.prepare('UPDATE cqa_messages SET content = ? WHERE id = ?').run(editedText, alreadySynced.cqa_message_id);
+                  db.prepare('UPDATE graph_synced_messages SET last_modified_at = ? WHERE graph_message_id = ?').run(lastModified, m.id);
+                  db.prepare('UPDATE cqa_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(reqRow.id);
+                }
+              }
+            }
+            continue;
+          }
+
+          if (m.deletedDateTime) continue;
 
           const msgTimeMs = m.createdDateTime ? new Date(m.createdDateTime).getTime() : Date.now();
           if (reqCreatedMs && msgTimeMs < reqCreatedMs - 5000) {
-            db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction) VALUES (?, ?, ?)').run(m.id, reqRow.id, 'outbound');
+            db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction, last_modified_at) VALUES (?, ?, ?, ?)')
+              .run(m.id, reqRow.id, 'outbound', lastModified);
             continue;
           }
 
@@ -1406,10 +1525,10 @@ async function pollActiveGraphChats() {
           const cleanText = stripHtmlToText(m.body?.content || '', m.attachments || []);
           if (!cleanText) continue;
 
-          db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction) VALUES (?, ?, ?)')
-            .run(m.id, reqRow.id, 'inbound');
-          db.prepare('INSERT INTO cqa_messages (request_id, role, content) VALUES (?, ?, ?)')
+          const cqaInsert = db.prepare('INSERT INTO cqa_messages (request_id, role, content) VALUES (?, ?, ?)')
             .run(reqRow.id, 'employee', cleanText);
+          db.prepare('INSERT OR IGNORE INTO graph_synced_messages (graph_message_id, request_id, direction, cqa_message_id, last_modified_at) VALUES (?, ?, ?, ?, ?)')
+            .run(m.id, reqRow.id, 'inbound', Number(cqaInsert.lastInsertRowid), lastModified);
           db.prepare('INSERT INTO messages (session_id, role, content, sender_name, channel) VALUES (?, ?, ?, ?, ?)')
             .run(reqRow.session_id, 'user', cleanText, reqRow.employee_name || 'Employee', 'Microsoft Teams');
           db.prepare('UPDATE cqa_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(reqRow.id);
@@ -1525,16 +1644,31 @@ export const requestHandler = async (req, res) => {
     // ── Option 2: Microsoft Graph Delegated OAuth & Token Routes ──
     if (url.pathname === '/api/auth/status' && req.method === 'GET') {
       const graphCfg = getGraphAuthConfig(req);
-      const tokenRow = db.prepare('SELECT agent_user_id, agent_email, agent_name, tenant_id, refresh_token, expires_at, updated_at FROM graph_oauth_tokens WHERE id = 1').get();
-      const hasValidExpiry = tokenRow && (!tokenRow.expires_at || Date.now() < Number(tokenRow.expires_at) - 60000 || Boolean(tokenRow.refresh_token));
+      let tokenRow = db.prepare('SELECT agent_user_id, agent_email, agent_name, tenant_id, refresh_token, expires_at, updated_at FROM graph_oauth_tokens WHERE id = 1').get();
+      if (tokenRow?.refresh_token && tokenRow?.expires_at && Date.now() >= Number(tokenRow.expires_at) - GRAPH_REFRESH_LEAD_MS && !graphAuthState.needsReauth) {
+        await getValidGraphAccessToken();
+        tokenRow = db.prepare('SELECT agent_user_id, agent_email, agent_name, tenant_id, refresh_token, expires_at, updated_at FROM graph_oauth_tokens WHERE id = 1').get();
+      }
+      const expiresAtMs = tokenRow?.expires_at ? Number(tokenRow.expires_at) : 0;
+      const msUntilExpiry = expiresAtMs ? Math.max(0, expiresAtMs - Date.now()) : 0;
+      const hasRefreshToken = Boolean(tokenRow?.refresh_token);
+      const hasValidExpiry = Boolean(tokenRow && (!expiresAtMs || Date.now() < expiresAtMs - GRAPH_EXPIRY_SAFETY_MS || hasRefreshToken));
+      const needsReauth = Boolean(graphAuthState.needsReauth || (tokenRow && expiresAtMs && Date.now() >= expiresAtMs - GRAPH_EXPIRY_SAFETY_MS && !hasRefreshToken));
+      const expiringSoon = Boolean(tokenRow && expiresAtMs && Date.now() >= expiresAtMs - GRAPH_REFRESH_LEAD_MS);
+      const hasActiveChat = Boolean(db.prepare("SELECT 1 FROM cqa_requests WHERE status = 'accepted' LIMIT 1").get());
       return json(res, 200, {
         configured: Boolean(graphCfg.clientId && graphCfg.clientSecret),
-        authenticated: Boolean(tokenRow && tokenRow.agent_email && hasValidExpiry),
-        authMode: tokenRow?.refresh_token ? 'oauth' : (tokenRow?.agent_email ? 'token' : 'none'),
+        authenticated: Boolean(tokenRow && tokenRow.agent_email && hasValidExpiry && !graphAuthState.needsReauth),
+        authMode: hasRefreshToken ? 'oauth' : (tokenRow?.agent_email ? 'token' : 'none'),
         agentUserId: tokenRow?.agent_user_id || null,
         agentEmail: tokenRow?.agent_email || null,
         agentName: tokenRow?.agent_name || null,
-        expiresAt: tokenRow?.expires_at ? new Date(Number(tokenRow.expires_at)).toISOString() : null,
+        expiresAt: expiresAtMs ? new Date(expiresAtMs).toISOString() : null,
+        msUntilExpiry,
+        expiringSoon,
+        needsReauth,
+        lastError: graphAuthState.lastError,
+        hasActiveChat,
         tenantId: graphCfg.tenantId,
         redirectUri: graphCfg.redirectUri,
         scopes: GRAPH_SCOPES,
@@ -1599,6 +1733,7 @@ export const requestHandler = async (req, res) => {
           expires_at = excluded.expires_at,
           updated_at = CURRENT_TIMESTAMP
       `).run(claims.tid || tenantId, me.id || null, agentEmail, agentName, rawToken, expMs);
+      clearGraphAuthError();
 
       await bindActiveRequestsToGraph();
 
@@ -1615,6 +1750,7 @@ export const requestHandler = async (req, res) => {
 
     if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
       db.exec('DELETE FROM graph_oauth_tokens;');
+      clearGraphAuthError();
       return json(res, 200, { success: true });
     }
 
@@ -1726,6 +1862,7 @@ export const requestHandler = async (req, res) => {
           expires_at = excluded.expires_at,
           updated_at = CURRENT_TIMESTAMP
       `).run(tenantId, me.id || null, me.mail || me.userPrincipalName || null, me.displayName || null, tokenData.access_token, tokenData.refresh_token || null, expiresAt);
+      clearGraphAuthError();
 
       await bindActiveRequestsToGraph();
 
@@ -2667,13 +2804,16 @@ export const requestHandler = async (req, res) => {
         }
 
         // Dispatch live 1:1 message to the specific user in native Microsoft Teams Chat (Graph Option 2 -> Bot Option 1 fallback)
-        await dispatchLiveTeamsMessage(
+        const teamsGraphSync = await dispatchLiveTeamsMessage(
           requestRow,
           `🎧 Ticket ${ticketId} Accepted\nIssue: ${requestRow.issue}\n\n${joinMsg}`,
           `🎧 <b>Ticket ${escapeHtmlForGraph(ticketId)} Accepted</b><br/><b>Issue:</b> ${escapeHtmlForGraph(requestRow.issue)}<br/><br/>${escapeHtmlForGraph(joinMsg)}`
         );
 
-        return json(res, 200, serializeCqaRequest(db.prepare('SELECT * FROM cqa_requests WHERE id = ?').get(requestId), true));
+        return json(res, 200, {
+          ...serializeCqaRequest(db.prepare('SELECT * FROM cqa_requests WHERE id = ?').get(requestId), true),
+          teamsGraphSync,
+        });
       }
 
       if (req.method === 'PATCH' && sub === 'reject') {

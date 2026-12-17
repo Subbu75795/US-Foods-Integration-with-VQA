@@ -317,7 +317,7 @@ const CommonHeader: React.FC<CommonHeaderProps> = ({
                                             }
                                             title={teamsGraphConnected
                                                 ? `Teams 1:1 Chat Connected (${teamsGraphEmail}) • Click to manage`
-                                                : 'Connect Kodee LWPCOE account to activate live 1:1 Teams Chat delivery'
+                                                : 'Connect logged-in agent Microsoft account to activate live 1:1 Teams Chat delivery'
                                             }
                                         >
                                             <MessageSquare size={14} />
